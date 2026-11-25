@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 280" width="240" height="280">
+  <defs>
+    <linearGradient id="skin" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f5d6c6"/>
+      <stop offset="100%" stop-color="#dfb19b"/>
+    </linearGradient>
+    <linearGradient id="hair" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2c1a1d"/>
+      <stop offset="100%" stop-color="#150a0c"/>
+    </linearGradient>
+    <linearGradient id="redDress" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#d3233b"/>
+      <stop offset="50%" stop-color="#a8152a"/>
+      <stop offset="100%" stop-color="#6e0a19"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff6b81"/>
+      <stop offset="100%" stop-color="#991b29"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <g filter="url(#shadow)">
+    <!-- Back Hair Volume -->
+    <path d="M 68 85 C 45 110, 42 165, 52 210 C 60 215, 78 200, 82 175 C 80 140, 75 105, 78 85 Z" fill="url(#hair)"/>
+    <path d="M 172 85 C 195 110, 198 165, 188 210 C 180 215, 162 200, 158 175 C 160 140, 165 105, 162 85 Z" fill="url(#hair)"/>
+
+    <!-- Shoulders / Arms (Skin) -->
+    <path d="M 50 250 C 50 210, 75 175, 100 165 L 140 165 C 165 175, 190 210, 190 250 L 190 280 L 50 280 Z" fill="url(#skin)"/>
+
+    <!-- Neck & Chest -->
+    <path d="M 104 110 L 104 165 C 112 172, 128 172, 136 165 L 136 110 Z" fill="url(#skin)"/>
+
+    <!-- Red Evening Gown / Bodice (Off-shoulder elegant wrap) -->
+    <path d="M 52 255 C 60 220, 80 190, 105 186 C 114 192, 126 192, 135 186 C 160 190, 180 220, 188 255 C 192 270, 185 280, 180 280 L 60 280 C 55 280, 48 270, 52 255 Z" fill="url(#redDress)"/>
+    <!-- Fold and Drape Highlights on Gown -->
+    <path d="M 72 205 C 95 195, 120 225, 168 205 C 150 235, 120 250, 72 205 Z" fill="url(#accent)" opacity="0.35"/>
+    <path d="M 98 190 C 115 198, 125 198, 142 190 C 135 220, 105 220, 98 190 Z" fill="#580612" opacity="0.4"/>
+
+    <!-- Head / Jaw / Face Oval -->
+    <path d="M 90 75 C 90 40, 150 40, 150 75 C 150 108, 136 128, 120 128 C 104 128, 90 108, 90 75 Z" fill="url(#skin)"/>
+
+    <!-- Hair Silhouette & Front Waves -->
+    <path d="M 85 68 C 85 28, 155 28, 155 68 C 155 82, 145 92, 145 92 C 145 60, 138 48, 120 48 C 100 48, 95 62, 95 85 C 88 80, 85 74, 85 68 Z" fill="url(#hair)"/>
+    <path d="M 120 38 C 148 38, 165 52, 165 78 C 165 110, 152 145, 148 165 C 145 150, 148 115, 142 98 C 138 86, 128 75, 120 70 Z" fill="url(#hair)"/>
+    <path d="M 120 38 C 92 38, 75 52, 75 78 C 75 110, 88 145, 92 165 C 95 150, 92 115, 98 98 C 102 86, 112 75, 120 70 Z" fill="url(#hair)"/>
+
+    <!-- Subtle Facial Features Silhouette -->
+    <!-- Eyes / Brows -->
+    <path d="M 103 76 Q 110 74 116 77" stroke="#3b2024" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+    <path d="M 124 77 Q 130 74 137 76" stroke="#3b2024" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+    <path d="M 104 83 Q 110 87 115 84" stroke="#441a20" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+    <path d="M 125 84 Q 130 87 136 83" stroke="#441a20" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+    <!-- Nose subtle shadow -->
+    <path d="M 119 85 L 118 96 Q 121 98 123 96" stroke="#b08472" stroke-width="1.2" stroke-linecap="round" fill="none"/>
+    <!-- Lips -->
+    <path d="M 113 106 Q 120 103 127 106 Q 120 114 113 106 Z" fill="#b32439"/>
+
+    <!-- Subtle Jewelry (Necklace & Bracelet) -->
+    <circle cx="120" cy="148" r="3" fill="#ffd700"/>
+    <path d="M 108 138 Q 120 152 132 138" stroke="#ffd700" stroke-width="1.2" fill="none"/>
+
+    <!-- Clear Placeholder Badge Watermark -->
+    <rect x="45" y="254" width="150" height="20" rx="10" fill="rgba(15, 7, 24, 0.75)" stroke="rgba(255, 215, 0, 0.5)" stroke-width="1"/>
+    <text x="120" y="268" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="9" font-weight="700" fill="#ffd700" letter-spacing="1">DEALER PLACEHOLDER</text>
+  </g>
+</svg>

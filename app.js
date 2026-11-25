@@ -687,15 +687,20 @@
     var secs = room.turnSecs || 0, due = Math.max(S.turnAt, dealUntil) + secs * 1000;
     var left = secs ? Math.max(0, Math.ceil((due - Date.now()) / 1000)) : null;
     if (tEl) {
-      if (left === null) {
-        tEl.textContent = '--:--';
-        tEl.classList.remove('urgent');
-      } else {
-        var mm = '00';
-        var ss = (left < 10 ? '0' : '') + left;
-        tEl.textContent = mm + ':' + ss;
-        tEl.classList.toggle('urgent', left <= 5);
-      }
+      var startT = S.startedAt || S.turnAt || Date.now();
+      var elapsedSec = Math.max(0, Math.floor((Date.now() - startT) / 1000));
+      var elMm = Math.floor(elapsedSec / 60);
+      var elSs = elapsedSec % 60;
+      var elTimeStr = (elMm < 10 ? '0' : '') + elMm + ':' + (elSs < 10 ? '0' : '') + elSs;
+      tEl.textContent = elTimeStr;
+    }
+
+    var activeRing = document.querySelector('.table-seat.turn .seat-turn-ring circle');
+    if (activeRing && secs && left !== null) {
+      var pct = Math.max(0, Math.min(1, left / secs));
+      var circumference = 289;
+      activeRing.style.strokeDasharray = circumference;
+      activeRing.style.strokeDashoffset = (circumference * (1 - pct)).toFixed(1);
     }
     if (S.turn === me.uid && left !== null && left > 0 && left <= 3 && left !== lastBuzz) {
       lastBuzz = left; sfx('draw');
@@ -1060,6 +1065,14 @@
 
   /* ================= SVGs for Royal Haveli Theme ================= */
   var SILHOUETTE_SVG = '<svg class="sil-icon" viewBox="0 0 24 24" width="22" height="22"><path fill="rgba(248,244,230,0.85)" d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>';
+  var CROWN_SVG = '<svg viewBox="0 0 24 24" class="crown-ico" width="20" height="20"><path fill="#f39c12" stroke="#b77a06" stroke-width="1.2" d="M2 19h20l-3-12-5 6-4-10-4 10-5-6z"/></svg>';
+  var SIGNAL_SVG = '<svg viewBox="0 0 24 24" class="signal-ico" width="16" height="16" fill="none" stroke="#e74c3c" stroke-width="2.2" stroke-linecap="round"><path d="M1 1l22 22M16.7 11a11 11 0 0 1 2.3 1.5M5 12.5a11 11 0 0 1 5.2-2.4M10.7 5a16 16 0 0 1 11.9 4M1.4 9a16 16 0 0 1 4.7-2.9M8.5 16.1a6 6 0 0 1 7 0M12 20h.01"/></svg>';
+  var GIFT_SVG = '<svg viewBox="0 0 24 24" class="gift-ico" width="14" height="14" fill="#ffffff"><path d="M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8m18-4h-5.07A3 3 0 0 0 12 5.07 3 3 0 0 0 7.07 8H2v4h20V8zM12 5v17"/></svg>';
+
+  var AVATAR_PALETTE = ['#204060', '#5c2d66', '#1e5f48', '#8a3324', '#7d4a25', '#1a525f'];
+  function playerAvatarBg(u) {
+    return AVATAR_PALETTE[seatIdx(u) % AVATAR_PALETTE.length];
+  }
 
   var TROPHY_SVG = '<svg viewBox="0 0 24 24" class="hdr-ico" width="20" height="20" fill="none" stroke="#e6c678" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.45 1-1 1H8v4h8v-4h-1c-.55 0-1-.45-1-1v-2.34"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg>';
   var GEAR_SVG = '<svg viewBox="0 0 24 24" class="hdr-ico" width="20" height="20" fill="none" stroke="#e6c678" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
@@ -1075,7 +1088,38 @@
   document.addEventListener('fullscreenchange', updateFullscreenBtn);
   document.addEventListener('webkitfullscreenchange', updateFullscreenBtn);
 
-  function seatChipHTML(u, slot) {
+  function getGroupPill(g) {
+    if (!g || g.length < 3) return null;
+    var pureCount = 0, seqCount = 0;
+    layout.forEach(function (grp) {
+      if (grp.length >= 3) {
+        var c = L.classify(grp, S.wild);
+        if (c === 3) { pureCount++; seqCount++; }
+        else if (c === 2) { seqCount++; }
+      }
+    });
+
+    var t = L.classify(g, S.wild);
+    if (t === 3) {
+      return { cls: 'pill-green', text: 'Pure Sequence' };
+    } else if (t === 2) {
+      if (pureCount >= 1) {
+        return { cls: 'pill-green', text: 'Sequence' };
+      } else {
+        return { cls: 'pill-gold', text: '2nd Life Needed' };
+      }
+    } else if (t === 1) {
+      if (pureCount >= 1 && seqCount >= 2) {
+        return { cls: 'pill-green', text: 'Set' };
+      } else {
+        return { cls: 'pill-gold', text: '2nd Life Needed' };
+      }
+    } else {
+      return { cls: 'pill-red', text: 'Not Correct' };
+    }
+  }
+
+  function seatChipHTML(u, slot, is6p) {
     if (!u) return '';
     var p = players[u] || { uid: u, name: pname(u) };
     var st = S.status[u], n = (S.hands[u] || []).length;
@@ -1084,35 +1128,47 @@
     var isTurn = S.phase === 'play' && S.turn === u && st === 'active';
     var isBot = !!(p && p.bot);
     var rawName = (p.name || 'Player').replace(/\s*\(bot\)/i, '').trim();
-    var shortName = rawName.length > 8 ? rawName.slice(0, 8) + '…' : rawName;
+    var shortName = rawName.length > 9 ? rawName.slice(0, 9) + '…' : rawName;
     var isAway = p && !online(p);
+    var isHostUser = (room && room.hostId === u);
+    var isDealerUser = (S.order && S.order[S.dealer] === u);
+    var bg = playerAvatarBg(u);
 
-    var cls = 'seat-chip opp slot-' + (slot || 'rim');
+    var isLeftSlot = (slot === 'LM' || slot === 'TL' || slot === 'TL2');
+
+    var cls = 'table-seat seat-chip opp slot-' + (slot || 'rim');
     if (isTurn) cls += ' turn';
     if (st !== 'active') cls += ' out';
     if (isAway) cls += ' away';
+    if (is6p) cls += ' scale-82';
 
     var skipBtn = isHost() && isTurn && !isBot
       ? '<button class="btn small danger kick" data-a="kick" data-u="' + esc(u) + '" title="Skip">✕</button>'
       : '';
 
-    var cardCntDisplay = st === 'active'
-      ? '<div class="seat-card-cnt"><span class="cnt-num chip-cards-cnt">' + n + '</span><span class="cnt-lbl">CARDS</span></div>'
-      : '<div class="seat-card-cnt out"><span class="cnt-lbl">OUT</span></div>';
-
     return '<div class="' + cls + '" data-u="' + esc(u) + '" data-slot="' + (slot || 'rim') + '">' +
-      (isTurn ? '<div class="turn-pointer"></div>' : '') +
-      '<div class="chip-avatar-wrap">' +
-        '<div class="avatar medallion">' +
-          SILHOUETTE_SVG +
-        '</div>' +
-      '</div>' +
-      '<div class="chip-name-pill">' +
-        '<span class="chip-name">' + esc(shortName) + '</span>' +
-        (isBot ? '<span class="chip-bot-badge">BOT</span>' : '') +
+      '<div class="seat-name-wrap">' +
+        '<span class="seat-player-name">' + esc(shortName) + '</span>' +
+        (isBot ? '<span class="seat-bot-badge">BOT</span>' : '') +
         skipBtn +
       '</div>' +
-      cardCntDisplay +
+      '<div class="seat-avatar-container">' +
+        (isTurn ? '<div class="seat-turn-glow"></div><div class="seat-turn-ring-wrap"><svg class="seat-turn-ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#2ecc71" stroke-width="4"/></svg></div>' : '') +
+        (isHostUser ? '<div class="seat-crown" title="Host">' + CROWN_SVG + '</div>' : '') +
+        (isDealerUser ? '<div class="seat-dealer-badge" title="Dealer">D</div>' : '') +
+        '<div class="seat-avatar-disc" style="background-color:' + bg + ';">' +
+          SILHOUETTE_SVG +
+          '<span class="seat-avatar-initial">' + esc(rawName.charAt(0).toUpperCase()) + '</span>' +
+        '</div>' +
+        (st !== 'active' ? '<div class="seat-status-tag ' + (st === 'dropped' ? 'tag-drop' : 'tag-out') + '">' + (st === 'dropped' ? 'DROP' : 'OUT') + '</div>' : '') +
+        (isAway ? '<div class="seat-away-badge" title="Disconnected">' + SIGNAL_SVG + '</div>' : '') +
+        '<div class="seat-diamond-badge ' + (isLeftSlot ? 'side-outer-left' : 'side-outer-right') + '" title="Points">' +
+          '<span class="diamond-num">' + tot + '</span>' +
+        '</div>' +
+        '<div class="seat-gift-badge ' + (isLeftSlot ? 'side-inner-right' : 'side-inner-left') + '" aria-hidden="true" title="Gift">' +
+          GIFT_SVG +
+        '</div>' +
+      '</div>' +
     '</div>';
   }
 
@@ -1121,41 +1177,31 @@
     if (!handEl) return;
     var cards = handEl.querySelectorAll('.card');
     if (!cards.length) return;
-    var cw = cards[0].getBoundingClientRect().width || 48;
+    var cw = cards[0].getBoundingClientRect().width || 60;
     var groups = handEl.querySelectorAll('.group');
     var G = groups.length || 1;
     var N = cards.length;
     var totalOverlaps = N - G;
-    var availW = handEl.clientWidth - 16;
+    var availW = handEl.clientWidth - 20;
+
+    var comfortableOverlap = -Math.round(cw * 0.40);
+
     if (totalOverlaps <= 0) {
       handEl.style.setProperty('--card-overlap', '0px');
-      var totalW0 = N * cw + (G - 1) * 6;
-      handEl.style.justifyContent = (totalW0 > availW) ? 'flex-start' : 'safe center';
-      handEl.scrollLeft = 0;
       return;
     }
-    var totalNoOverlap = N * cw + (G - 1) * 6;
-    if (totalNoOverlap <= availW) {
-      var comfortable = -Math.min(18, Math.max(8, Math.round(cw * 0.35)));
-      handEl.style.setProperty('--card-overlap', comfortable + 'px');
-      handEl.style.justifyContent = 'safe center';
-      handEl.scrollLeft = 0;
-      return;
-    }
-    var neededNegative = totalNoOverlap - availW;
-    var overlap = - (neededNegative / totalOverlaps);
-    /* Enforce tap strip >= 22px: strip = cw + overlap >= 22 => overlap >= -(cw - 22) */
-    var maxNegativeOverlap = -(cw - 22);
-    var chosenOverlap = Math.max(maxNegativeOverlap, overlap);
-    handEl.style.setProperty('--card-overlap', chosenOverlap.toFixed(1) + 'px');
 
-    var finalHandW = N * cw + totalOverlaps * chosenOverlap + (G - 1) * 6;
-    if (finalHandW > availW) {
-      handEl.style.justifyContent = 'flex-start';
-    } else {
-      handEl.style.justifyContent = 'safe center';
+    var totalWWithComfortable = N * cw + totalOverlaps * comfortableOverlap + (G - 1) * 16;
+    if (totalWWithComfortable <= availW) {
+      handEl.style.setProperty('--card-overlap', comfortableOverlap + 'px');
+      return;
     }
-    handEl.scrollLeft = 0;
+
+    var neededNegative = (N * cw + (G - 1) * 12) - availW;
+    var overlap = - (neededNegative / totalOverlaps);
+    var maxNegativeOverlap = -Math.round(cw * 0.46);
+    var chosenOverlap = Math.max(maxNegativeOverlap, Math.min(comfortableOverlap, overlap));
+    handEl.style.setProperty('--card-overlap', chosenOverlap.toFixed(1) + 'px');
   }
 
   function renderTable() {
@@ -1170,112 +1216,203 @@
     var declCard = null;
     if (sugg.length) { declCard = pickSel != null && sugg.some(function (e) { return e.id === pickSel; }) ? pickSel : sugg[0].id; }
 
-    /* Opponents seating around grand mahogany oval table:
-       West (left flank), North-West (arc), North (top center), North-East (arc), East (right flank).
-    */
+    /* Opponents seating layout */
     var mIdx = S.order.indexOf(me.uid);
     var seatSeq = mIdx < 0 ? S.order.slice() : S.order.slice(mIdx + 1).concat(S.order.slice(0, mIdx));
-    var seatSlots = { west: null, northWest: null, north: null, northEast: null, east: null };
+    var seatAssignments = [];
     if (seatSeq.length === 1) {
-      seatSlots.north = seatSeq[0];
+      seatAssignments = [{ slot: 'TL', uid: seatSeq[0] }];
     } else if (seatSeq.length === 2) {
-      seatSlots.northWest = seatSeq[0];
-      seatSlots.northEast = seatSeq[1];
+      seatAssignments = [{ slot: 'TL', uid: seatSeq[0] }, { slot: 'TR', uid: seatSeq[1] }];
     } else if (seatSeq.length === 3) {
-      seatSlots.west = seatSeq[0];
-      seatSlots.north = seatSeq[1];
-      seatSlots.east = seatSeq[2];
+      seatAssignments = [{ slot: 'LM', uid: seatSeq[0] }, { slot: 'TL', uid: seatSeq[1] }, { slot: 'RM', uid: seatSeq[2] }];
     } else if (seatSeq.length === 4) {
-      seatSlots.west = seatSeq[0];
-      seatSlots.northWest = seatSeq[1];
-      seatSlots.northEast = seatSeq[2];
-      seatSlots.east = seatSeq[3];
+      seatAssignments = [{ slot: 'LM', uid: seatSeq[0] }, { slot: 'TL', uid: seatSeq[1] }, { slot: 'TR', uid: seatSeq[2] }, { slot: 'RM', uid: seatSeq[3] }];
     } else if (seatSeq.length >= 5) {
-      seatSlots.west = seatSeq[0];
-      seatSlots.northWest = seatSeq[1];
-      seatSlots.north = seatSeq[2];
-      seatSlots.northEast = seatSeq[3];
-      seatSlots.east = seatSeq[4];
+      seatAssignments = [
+        { slot: 'LM', uid: seatSeq[0] },
+        { slot: 'TL', uid: seatSeq[1] },
+        { slot: 'TL2', uid: seatSeq[2] },
+        { slot: 'TR', uid: seatSeq[3] },
+        { slot: 'RM', uid: seatSeq[4] }
+      ];
     }
-
-    var westHTML = seatSlots.west ? seatChipHTML(seatSlots.west, 'west') : '';
-    var northWestHTML = seatSlots.northWest ? seatChipHTML(seatSlots.northWest, 'northWest') : '';
-    var northHTML = seatSlots.north ? seatChipHTML(seatSlots.north, 'north') : '';
-    var northEastHTML = seatSlots.northEast ? seatChipHTML(seatSlots.northEast, 'northEast') : '';
-    var eastHTML = seatSlots.east ? seatChipHTML(seatSlots.east, 'east') : '';
+    var is6p = (seatSeq.length >= 5);
+    var seatsHTML = seatAssignments.map(function (s) {
+      return seatChipHTML(s.uid, s.slot, is6p);
+    }).join('');
 
     var totals = (S.result ? S.result.totals : S.baseTotals) || {};
     var myTot = totals[me.uid] || 0;
     var myRawName = (me.name || 'You').replace(/\s*\(bot\)/i, '').trim();
     var myShortName = myRawName.length > 8 ? myRawName.slice(0, 8) + '…' : myRawName;
+    var myBg = playerAvatarBg(me.uid);
 
-    /* piles */
+    /* Center piles */
     var top = S.discard[S.discard.length - 1];
     var canStock = mineTurn && S.stage === 'draw';
     var topWild = top !== undefined && (L.INFO[top].joker || L.INFO[top].rank === S.wild);
     var canPick = canStock && top !== undefined && !topWild;
+    var canFinish = mineTurn && S.stage === 'discard';
     var msg = msgFor();
 
-    /* hand */
+    var pilesHTML =
+      '<div class="table-center-row">' +
+        '<!-- Stock Pile -->' +
+        '<div class="pile pile-stock ' + (canStock ? 'actionable' : '') + '" data-a="stock" title="Draw from Stock">' +
+          '<div class="stock-cards-pair stack deck-3d">' +
+            (S.cut != null ? '<div class="stock-cut-under">' + cardHTML(S.cut, 'cut-card') + '</div>' : '') +
+            '<div class="card back stock-card card-1"></div>' +
+            '<div class="card back stock-card card-2"></div>' +
+          '</div>' +
+        '</div>' +
+
+        '<!-- SHOW HERE / Finish Slot -->' +
+        '<div class="pile finish-pile ' + (canFinish ? 'actionable' : '') + '" data-a="finish" title="Show / Finish Slot">' +
+          '<div class="show-here-slot' + (S.finish != null ? ' has-card' : '') + '">' +
+            (S.finish != null ? cardHTML(S.finish) : '<span class="show-here-txt">SHOW<br>HERE</span>') +
+          '</div>' +
+        '</div>' +
+
+        '<!-- Open Discard Pile -->' +
+        '<div class="pile pile-discard ' + (canPick ? 'actionable' : '') + '" data-a="pickup" title="Draw from Open Discard">' +
+          '<div class="discard-card-wrap">' +
+            (top !== undefined ? cardHTML(top) : '<div class="card empty-card" style="opacity:.25"></div>') +
+          '</div>' +
+          '<div class="draw-indicator-arrow ' + (mineTurn && S.stage === 'draw' ? 'pulse' : '') + '" aria-hidden="true">▶</div>' +
+        '</div>' +
+      '</div>';
+
+    /* Status Banner on Felt */
+    var bannerStatusText = '';
+    if (S.phase === 'ended') {
+      bannerStatusText = 'Deal Completed';
+    } else if (S.turnN === 0 && !S.last) {
+      bannerStatusText = 'Dealing Wild Joker';
+    } else if (mineTurn) {
+      bannerStatusText = (S.stage === 'draw' ? 'Your turn: draw a card' : 'Your turn: discard a card');
+    } else if (S.turn) {
+      bannerStatusText = pname(S.turn) + (S.stage === 'draw' ? ' is drawing...' : ' is choosing a discard...');
+    } else {
+      bannerStatusText = 'Playing Deal ' + (S.round + 1);
+    }
+    var statusBannerHTML = '<div class="table-status-banner"><span class="status-banner-text">' + esc(bannerStatusText) + '</span></div>';
+
+    /* Dealer */
+    var dealerHTML =
+      '<div class="table-dealer-anchor dealer-cell" data-a="dealer">' +
+        '<img src="dealer-placeholder.svg" class="table-dealer-img" alt="Dealer Placeholder">' +
+        '<div class="dealer-tip-badge" aria-hidden="true">' +
+          '<span class="tip-txt">Deal</span>' +
+        '</div>' +
+      '</div>';
+
+    /* Main Hand */
     var handHTML = '';
     if (inGame && active) {
       var moveMode = selList.length > 0;
       handHTML = layout.map(function (g, gi) {
-        var t = tagFor(g), anySel = g.some(function (id) { return sel[id]; });
-        var tagHTML = t ? '<span class="group-meld-tag t' + t[0] + '">' + t[1] + '</span>' : '';
+        var pill = getGroupPill(g), anySel = g.some(function (id) { return sel[id]; });
+        var pillHTML = pill ? '<div class="group-pill-wrap"><span class="group-pill ' + pill.cls + '">' + pill.text + '</span></div>' : '';
         return '<div class="group' + (moveMode && !anySel ? ' target' : '') + '" data-g="' + gi + '">' +
           '<div class="cards">' +
             g.map(function (id) { return cardHTML(id, sel[id] ? 'sel' : ''); }).join('') +
           '</div>' +
-          '<div class="group-tag-row">' + tagHTML + '</div>' +
+          pillHTML +
         '</div>';
       }).join('');
     } else {
       handHTML = '<div class="hand-empty">' + (inGame ? 'You dropped this deal.' : 'You are watching this deal.') + '</div>';
     }
 
-    var canFinish = mineTurn && S.stage === 'discard';
-    var finishHTML = (canFinish || S.finish != null) ?
-      '<div class="pile finish-pile' + (canFinish ? ' actionable' : '') + '" data-a="finish" title="Finish Slot: Drop card or tap to declare">' +
-        '<div class="finish-slot-card' + (S.finish != null ? ' has-card' : '') + '">' +
-          (S.finish != null ? cardHTML(S.finish) : '<div class="finish-drop-zone"><span class="finish-drop-lbl">FINISH</span></div>') +
-        '</div>' +
-      '</div>' : '';
-
     /* Bottom Action Bar */
-    var actionGrid = '';
-    if (inGame && active && S.phase === 'play') {
-      actionGrid = '<footer class="action-bar royal-action-bar">' +
-        '<button class="game-btn btn-sort" data-a="sort">SORT</button>' +
-        '<button class="game-btn btn-group" data-a="group" ' + (selList.length ? '' : 'disabled') + '>GROUP</button>' +
-        '<button class="game-btn btn-auto" data-a="auto" title="Auto arrange hand">AUTO</button>' +
-        '<button class="game-btn btn-drop" data-a="drop" ' + (mineTurn && S.stage === 'draw' ? '' : 'disabled') + '>' + (confirmDrop ? 'CONFIRM' : 'DROP') + '</button>' +
-        '<button class="game-btn btn-discard" data-a="discard" ' + (mineTurn && S.stage === 'discard' && pickSel != null ? '' : 'disabled') + '>DISCARD</button>' +
-        '<button class="game-btn btn-declare' + (declCard != null ? ' suggest' : '') + '" data-a="declare" ' + (mineTurn && S.stage === 'discard' ? '' : 'disabled') + '>' +
-          '<span class="declare-bracket-l"></span>' +
-          '<span class="declare-label">' + (declCard != null ? 'DECLARE (' + cardName(declCard) + ')' : 'DECLARE') + '</span>' +
-          '<span class="declare-bracket-r"></span>' +
+    var dropPts = S.draws[me.uid] === 0 ? (S.mode === 'pool201' ? 25 : 20) : (S.mode === 'pool201' ? 50 : 40);
+    var dropValStr = dropPts.toLocaleString();
+
+    var toastMsg = '';
+    if (msg[1]) toastMsg = msg[1];
+    else if (mineTurn && S.stage === 'discard') toastMsg = 'Select one card to discard or show';
+    else if (mineTurn && S.stage === 'draw') toastMsg = 'Tap stock or open card to draw';
+
+    var myAvatarHTML =
+      '<div class="table-my-avatar">' +
+        '<div class="seat-avatar-container my-seat-avatar">' +
+          (mineTurn ? '<div class="seat-turn-glow"></div>' : '') +
+          (isHost() ? '<div class="seat-crown" title="Host">' + CROWN_SVG + '</div>' : '') +
+          (S.order && S.order[S.dealer] === me.uid ? '<div class="seat-dealer-badge" title="Dealer">D</div>' : '') +
+          '<div class="seat-avatar-disc" style="background-color:' + myBg + ';">' +
+            SILHOUETTE_SVG +
+            '<span class="seat-avatar-initial">' + esc(myRawName.charAt(0).toUpperCase()) + '</span>' +
+          '</div>' +
+          '<div class="seat-diamond-badge side-outer-left" title="My Points">' +
+            '<span class="diamond-num">' + myTot + '</span>' +
+          '</div>' +
+          '<div class="seat-gift-badge side-inner-right" aria-hidden="true" title="Gift">' +
+            GIFT_SVG +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    var bottomBarHTML =
+      '<footer class="table-bottom-bar">' +
+        '<div class="bar-left-controls">' +
+          '<button class="game-btn btn-bar-util" data-a="sort" title="Sort Hand">SORT</button>' +
+          '<button class="game-btn btn-bar-util" data-a="auto" title="Auto Arrange Hand">AUTO</button>' +
+          '<button class="game-btn btn-table-drop" data-a="drop" ' + (mineTurn && S.stage === 'draw' ? '' : 'disabled') + '>' +
+            '<span class="btn-drop-title">' + (confirmDrop ? 'CONFIRM' : 'Drop') + '</span>' +
+            '<span class="btn-drop-pts">' + dropValStr + '</span>' +
+          '</button>' +
+          '<button class="game-btn btn-table-show ' + (declCard != null ? 'suggest' : '') + '" data-a="declare" ' + (mineTurn && S.stage === 'discard' ? '' : 'disabled') + '>' +
+            'Show' +
+          '</button>' +
+        '</div>' +
+        '<div class="bar-center-wrap">' +
+          '<div class="table-toast-strip" id="toastStrip">' +
+            '<span class="toast-strip-text">' + esc(toastMsg) + '</span>' +
+          '</div>' +
+          myAvatarHTML +
+        '</div>' +
+        '<div class="bar-right-controls">' +
+          '<button class="game-btn btn-table-group" data-a="group" ' + (selList.length ? '' : 'disabled') + '>Group</button>' +
+          '<button class="game-btn btn-table-discard" data-a="discard" ' + (mineTurn && S.stage === 'discard' && pickSel != null ? '' : 'disabled') + '>Discard</button>' +
+        '</div>' +
+      '</footer>';
+
+    /* Top Left & Top Right Bars */
+    var modeNames = { points: 'Points Rummy', pool101: 'Pool 101', pool201: 'Pool 201' };
+    var modeDisplayName = modeNames[S.mode] || 'Indian Rummy';
+
+    var topLeftHTML =
+      '<div class="table-top-left">' +
+        '<button class="top-maroon-btn btn-back" data-a="leave" aria-label="Leave Table" title="Leave Table">' +
+          '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="M19 12H5M12 19l-7-7 7-7"/>' +
+          '</svg>' +
         '</button>' +
-      '</footer>';
-    } else if (inGame && !active) {
-      actionGrid = '<footer class="action-bar royal-action-bar">' +
-        '<button class="game-btn btn-sort" data-a="sort">SORT</button>' +
-        '<button class="game-btn btn-group" data-a="group" disabled>GROUP</button>' +
-        '<button class="game-btn btn-auto" data-a="auto">AUTO</button>' +
-        '<button class="game-btn btn-drop" disabled>DROPPED</button>' +
-        '<button class="game-btn btn-discard" disabled>DISCARD</button>' +
-        '<button class="game-btn btn-declare" disabled><span class="declare-label">DECLARE</span></button>' +
-      '</footer>';
-    } else {
-      actionGrid = '<footer class="action-bar royal-action-bar">' +
-        '<button class="game-btn btn-sort" data-a="sort">SORT</button>' +
-        '<button class="game-btn btn-group" data-a="group" disabled>GROUP</button>' +
-        '<button class="game-btn btn-auto" data-a="auto">AUTO</button>' +
-        '<button class="game-btn btn-drop" disabled>DROP</button>' +
-        '<button class="game-btn btn-discard" disabled>DISCARD</button>' +
-        '<button class="game-btn btn-declare" disabled><span class="declare-label">DECLARE</span></button>' +
-      '</footer>';
-    }
+        '<div class="table-round-info">' +
+          '<span class="table-elapsed-timer" id="timer">--:--</span>' +
+          '<span class="table-mode-meta">' + esc(modeDisplayName) + ' · Deal ' + (S.round + 1) + (S.mode.startsWith('pool') ? ' · Limit ' + (S.mode === 'pool101' ? '101' : '201') : '') + '</span>' +
+        '</div>' +
+      '</div>';
+
+    var topRightHTML =
+      '<div class="table-top-right">' +
+        '<button class="top-maroon-btn btn-fullscreen" data-a="fullscreen" aria-label="Toggle Fullscreen" title="Toggle Fullscreen">' +
+          (isFullscreen() ? EXIT_FULLSCREEN_SVG : FULLSCREEN_SVG) +
+        '</button>' +
+        '<button class="top-maroon-btn btn-menu" data-a="menu" aria-label="Table Menu" title="Menu">' +
+          '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>' +
+          '</svg>' +
+        '</button>' +
+      '</div>';
+
+    var sparkleHTML =
+      '<div class="table-sparkle-br" aria-hidden="true">' +
+        '<svg viewBox="0 0 24 24" width="22" height="22">' +
+          '<path fill="rgba(255,255,255,0.4)" d="M12 0 C12 7, 17 12, 24 12 C17 12, 12 17, 12 24 C12 17, 7 12, 0 12 C7 12, 12 7, 12 0 Z"/>' +
+        '</svg>' +
+      '</div>';
 
     var leaveModalHTML = leaveModalOpen ?
       '<div class="modal" data-a="cancelleave"><div class="sheet" style="max-width:380px;text-align:center;">' +
@@ -1303,111 +1440,34 @@
       '<div class="menu-buttons">' +
       '<button class="btn" data-a="scores">Scoreboard</button>' +
       '<button class="btn" data-a="rules">How to Play</button>' +
+      '<button class="btn" data-a="sort">Sort Cards</button>' +
+      '<button class="btn" data-a="auto">Auto Arrange Hand</button>' +
       '<button class="btn" data-a="cardback">Card Back (' + backTheme.toUpperCase() + ')</button>' +
       '<button class="btn" data-a="felt">Table Felt (' + felt.toUpperCase() + ')</button>' +
+      '<button class="btn" data-a="fullscreen">' + (isFullscreen() ? 'Exit Fullscreen' : 'Fullscreen') + '</button>' +
       '<button class="btn" data-a="mute">' + (muted ? 'Unmute Sound' : 'Mute Sound') + '</button>' +
       '<button class="btn danger" data-a="leave">Leave Table</button>' +
       '</div></div></div>' : '';
 
-    var topBarHTML =
-      '<header class="bar royal-header">' +
-        '<div class="bar-left">' +
-          '<div class="brand-cartouche">' +
-            '<span class="brand-title">CARDS24</span>' +
-          '</div>' +
-          '<div class="room-deal-badge">' +
-            '<button class="room-copy-btn" data-a="copy" title="Tap to copy invite link">' + (String(code).toUpperCase().startsWith('ROOM') ? '' : 'ROOM ') + esc(code) + '</button>' +
-            '<span class="deal-sep">|</span>' +
-            '<span class="deal-label">DEAL ' + (S.round + 1) + '</span>' +
-          '</div>' +
-        '</div>' +
-        '<div class="bar-center">' +
-          '<div class="pocket-watch-timer" title="Turn Timer">' +
-            '<div class="watch-rim">' +
-              '<span class="watch-time" id="timer">--:--</span>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="bar-right">' +
-          '<button class="btn icon-btn hdr-btn" data-a="scores" aria-label="Scores" title="Scoreboard">' + TROPHY_SVG + '</button>' +
-          '<button class="btn icon-btn hdr-btn" data-a="menu" aria-label="Menu" title="Settings">' + GEAR_SVG + '</button>' +
-          '<button class="btn icon-btn hdr-btn" data-a="fullscreen" aria-label="Toggle Fullscreen" title="Full Screen">' +
-            (isFullscreen() ? EXIT_FULLSCREEN_SVG : FULLSCREEN_SVG) +
-          '</button>' +
-        '</div>' +
-      '</header>';
-
-    var feltHTML =
-      '<main class="felt royal-table" data-felt="' + felt + '">' +
-        '<div class="table-filigree corner-tl"></div>' +
-        '<div class="table-filigree corner-tr"></div>' +
-        '<div class="table-filigree corner-bl"></div>' +
-        '<div class="table-filigree corner-br"></div>' +
-        '<div class="felt-creeper-border"></div>' +
-        '<div class="table-crest dealer-cell" data-a="dealer" style="display:none"></div>' +
-
-        '<!-- Symmetrical Opponents Around Table -->' +
-        '<div class="seats-layer">' +
-          '<div class="seat-slot pos-west">' + westHTML + '</div>' +
-          '<div class="seat-slot pos-northWest">' + northWestHTML + '</div>' +
-          '<div class="seat-slot pos-north">' + northHTML + '</div>' +
-          '<div class="seat-slot pos-northEast">' + northEastHTML + '</div>' +
-          '<div class="seat-slot pos-east">' + eastHTML + '</div>' +
-        '</div>' +
-
-        '<!-- Central Gameplay Area -->' +
-        '<div class="center-core">' +
-          '<div class="piles-lane">' +
-            '<div class="pile pile-stock ' + (canStock ? 'actionable' : '') + '" data-a="stock">' +
-              '<div class="stack deck-3d">' +
-                '<div class="card back deck-top"></div>' +
-              '</div>' +
-              '<span class="pile-lbl">STOCK</span>' +
-            '</div>' +
-            '<div class="pile pile-discard ' + (canPick ? 'actionable' : '') + '" data-a="pickup">' +
-              '<div class="discard-card-wrap">' +
-                (top !== undefined ? cardHTML(top) : '<div class="card empty-card" style="opacity:.25"></div>') +
-              '</div>' +
-              '<span class="pile-lbl">DISCARD</span>' +
-            '</div>' +
-            '<div class="pile wildbox">' +
-              '<div class="wild-card-wrap">' +
-                cardHTML(S.cut) +
-              '</div>' +
-              '<span class="pile-lbl">WILD JOKER</span>' +
-            '</div>' +
-            finishHTML +
-          '</div>' +
-        '</div>' +
-
-        '<!-- Main Player Hand (Bottom) -->' +
-        '<div class="hand-lane">' +
-          '<div class="hand-header-bar">' +
-            '<div class="hand-header-left">' +
-              '<div class="player-identity-tag me ' + (mineTurn ? 'turn' : '') + '">' +
-                '<span class="player-tag-name">' + esc(myShortName) + '</span>' +
-                '<span class="player-tag-score">' + myTot + ' pts</span>' +
-              '</div>' +
-              '<div class="hand-stats-pills">' +
-                '<span class="mpill ' + (stats.pure ? 'ok' : 'no') + '">Pure ' + Math.min(stats.pure, 1) + '/1</span>' +
-                '<span class="mpill ' + (stats.seqs >= 2 ? 'ok' : 'no') + '">Seq ' + Math.min(stats.seqs, 2) + '/2</span>' +
-                '<span class="mpill score-pill">Dead ' + stats.dead + '</span>' +
-              '</div>' +
-            '</div>' +
-            (msg[0] ? '<div class="hand-header-sep"></div><div class="hand-header-right"><div class="status-turn-hint ' + (mineTurn ? 'mine' : '') + '">' + esc(msg[0]) + (msg[1] ? ' · ' + esc(msg[1]) : '') + '</div></div>' : '') +
-          '</div>' +
-          '<div class="hand-cards" id="hand">' + handHTML + '</div>' +
-        '</div>' +
-      '</main>';
-
     var html =
-      '<div class="shell">' +
-        topBarHTML +
-        '<div class="table-area">' +
-          feltHTML +
+      '<div class="shell table-screen-shell">' +
+        topLeftHTML +
+        topRightHTML +
+        dealerHTML +
+        '<div class="table-stadium-wrap">' +
+          '<div class="table-felt-oval royal-table" data-felt="' + felt + '">' +
+            statusBannerHTML +
+            pilesHTML +
+          '</div>' +
         '</div>' +
-        actionGrid +
+        '<div class="seats-layer">' +
+          seatsHTML +
         '</div>' +
+        '<div class="hand-container" id="hand">' +
+          handHTML +
+        '</div>' +
+        bottomBarHTML +
+        sparkleHTML +
       '</div>' +
       menuModalHTML +
       (S.phase === 'ended' && dismissed !== S.round + ':' + (S.result.winner) ? resultHTML() : '') +
