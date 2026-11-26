@@ -38,6 +38,7 @@
   width: var(--cw);
   height: var(--ch, calc(var(--cw) * 1.42));
   will-change: transform;
+  transform: translate3d(0, 0, 0);
   overflow: hidden;
   -webkit-tap-highlight-color: transparent;
   transition: transform 0.15s cubic-bezier(0.2, 0.8, 0.3, 1), box-shadow 0.15s ease;
@@ -157,8 +158,7 @@
 /* Card Selection & Interaction States */
 .card.sel {
   transform: translateY(-16px) !important;
-  box-shadow: 0 0 0 2.5px #f59e0b, 0 0 16px rgba(245, 158, 11, 0.55), 0 10px 22px rgba(0, 0, 0, 0.55) !important;
-  z-index: 10;
+  box-shadow: 0 0 0 2.5px #f59e0b, 0 8px 18px rgba(0, 0, 0, 0.55) !important;
 }
 .card.ghosted {
   opacity: 0.2 !important;

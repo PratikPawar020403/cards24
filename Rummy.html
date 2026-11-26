@@ -660,23 +660,6 @@ body.immersive-mode .table-top-left .table-mode-meta {
   height: var(--ch);
   position: relative;
 }
-.draw-indicator-arrow {
-  position: absolute;
-  right: -24px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #a3e635;
-  font-size: clamp(14px, 2.2vh, 20px);
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.8));
-  pointer-events: none;
-}
-.draw-indicator-arrow.pulse {
-  animation: drawArrowPulse 1.2s ease-in-out infinite;
-}
-@keyframes drawArrowPulse {
-  0%, 100% { transform: translateY(-50%) scale(1); opacity: 0.85; }
-  50% { transform: translateY(-50%) scale(1.3) translateX(3px); opacity: 1; }
-}
 
 /* Opponent Seats */
 .table-screen-shell .seats-layer {
@@ -946,19 +929,33 @@ body.immersive-mode .table-top-left .table-mode-meta {
   flex: 0 0 auto;
   cursor: grab;
   touch-action: none;
+  transform: translate3d(0, 0, 0);
   transition: transform 0.15s cubic-bezier(0.2, 0.8, 0.3, 1), box-shadow 0.15s ease;
 }
 .hand-container .group .cards .card:not(:last-child) {
   margin-right: var(--card-overlap, -20px);
 }
+.hand-container .group .cards .card:nth-child(1) { z-index: 1; }
+.hand-container .group .cards .card:nth-child(2) { z-index: 2; }
+.hand-container .group .cards .card:nth-child(3) { z-index: 3; }
+.hand-container .group .cards .card:nth-child(4) { z-index: 4; }
+.hand-container .group .cards .card:nth-child(5) { z-index: 5; }
+.hand-container .group .cards .card:nth-child(6) { z-index: 6; }
+.hand-container .group .cards .card:nth-child(7) { z-index: 7; }
+.hand-container .group .cards .card:nth-child(8) { z-index: 8; }
+.hand-container .group .cards .card:nth-child(9) { z-index: 9; }
+.hand-container .group .cards .card:nth-child(10) { z-index: 10; }
+.hand-container .group .cards .card:nth-child(11) { z-index: 11; }
+.hand-container .group .cards .card:nth-child(12) { z-index: 12; }
+.hand-container .group .cards .card:nth-child(13) { z-index: 13; }
+.hand-container .group .cards .card:nth-child(14) { z-index: 14; }
 .hand-container .group .cards .card.just-drawn {
   transform: translateY(-7px);
   box-shadow: 0 0 0 2px #38bdf8, 0 6px 14px rgba(0, 0, 0, 0.45);
 }
 .hand-container .group .cards .card.sel {
   transform: translateY(-16px) !important;
-  box-shadow: 0 4px 14px rgba(0,0,0,0.5), 0 0 18px rgba(245, 158, 11, 0.85) !important;
-  z-index: 5;
+  box-shadow: 0 0 0 2.5px #f59e0b, 0 8px 18px rgba(0, 0, 0, 0.55) !important;
 }
 .group-pill-wrap {
   position: absolute;
@@ -1258,8 +1255,16 @@ body.immersive-mode .table-top-left .table-mode-meta {
   background: #16a34a;
   border-color: rgba(134, 239, 172, 0.5);
 }
+.table-bottom-bar .btn-table-group:not(:disabled) {
+  background: #36363c;
+  border-color: #52525b;
+  color: #FFFFFF;
+}
+.table-bottom-bar .btn-table-group:not(:disabled):hover {
+  background: #43434b;
+  border-color: #71717a;
+}
 .table-bottom-bar .btn-table-show:not(.suggest):not(:disabled):hover,
-.table-bottom-bar .btn-table-group:not(:disabled):hover,
 .table-bottom-bar .btn-table-drop:not(.confirm):not(:disabled):hover {
   background: #383838;
   border-color: #4a4a50;
@@ -2024,11 +2029,40 @@ body.immersive-mode .table-top-left .table-mode-meta {
   border: 1px solid rgba(200, 164, 82, 0.2);
 }
 
-.group.target .cards {
-  outline: 2px dashed var(--gold-antique);
-  outline-offset: 2px;
-  border-radius: 6px;
+.group.target .group-pill {
+  box-shadow: 0 0 0 1.5px rgba(229, 162, 59, 0.75), 0 2px 6px rgba(0, 0, 0, 0.55);
   cursor: pointer;
+  pointer-events: auto;
+}
+.group.target .group-pill-wrap {
+  pointer-events: auto;
+}
+.group-move-pill {
+  background: #27272a;
+  border: 1px solid rgba(229, 162, 59, 0.65);
+  color: #E5A23B;
+  height: clamp(16px, 2.7vh, 21px);
+  padding: 0 8px;
+  border-radius: 5px;
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: clamp(9.5px, 1.45vh, 11.5px);
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+.group-move-pill:hover {
+  background: #3f3f46;
+  color: #fde68a;
+}
+.group.group-just-formed {
+  animation: groupPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes groupPop {
+  0% { transform: translateY(4px) scale(0.96); opacity: 0.75; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
 }
 .group.over .cards {
   outline: 2px solid var(--ok);
@@ -4205,6 +4239,7 @@ button,
   width: var(--cw);
   height: var(--ch, calc(var(--cw) * 1.42));
   will-change: transform;
+  transform: translate3d(0, 0, 0);
   overflow: hidden;
   -webkit-tap-highlight-color: transparent;
   transition: transform 0.15s cubic-bezier(0.2, 0.8, 0.3, 1), box-shadow 0.15s ease;
@@ -4324,8 +4359,7 @@ button,
 /* Card Selection & Interaction States */
 .card.sel {
   transform: translateY(-16px) !important;
-  box-shadow: 0 0 0 2.5px #f59e0b, 0 0 16px rgba(245, 158, 11, 0.55), 0 10px 22px rgba(0, 0, 0, 0.55) !important;
-  z-index: 10;
+  box-shadow: 0 0 0 2.5px #f59e0b, 0 8px 18px rgba(0, 0, 0, 0.55) !important;
 }
 .card.ghosted {
   opacity: 0.2 !important;
@@ -5613,7 +5647,7 @@ button,
   var dealerAct = null, dealerBubble = null, bubbleTimer = null, lastAnimV = null, lastDealKey = '', endKey = '', animLockUntil = 0, renderPending = false;
   var dragIds = null, drag = null, didRealDrag = false, lastBuzz = -1;
   var pointerIsDown = false, deferredRender = false, activePointer = null, lastTapHandledAt = 0;
-  var pendingBots = 0, dropBarEl = null;
+  var pendingBots = 0, dropBarEl = null, justGroupedIdx = -1;
   var reduced = false; try { reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { reduced = false; }
 
   function isIOS() {
@@ -6185,19 +6219,54 @@ button,
   }
   function selIds() { return Object.keys(sel).map(Number); }
 
+  function canGroupSelection() {
+    var ids = selIds();
+    if (!ids.length) return false;
+    if (ids.length >= 2) return true;
+    var singleId = ids[0];
+    return layout.some(function (g) { return g.length > 1 && g.indexOf(singleId) >= 0; });
+  }
   function groupSelected() {
     var ids = selIds(); if (!ids.length) return;
+    var srcGroups = [], firstGi = -1;
+    layout.forEach(function (g, gi) {
+      if (g.some(function (id) { return !!sel[id]; })) {
+        srcGroups.push(gi);
+        if (firstGi < 0) firstGi = gi;
+      }
+    });
+    if (firstGi < 0) return;
+
+    // Selecting all cards of a single existing group: sort in place instead of moving it to the end
+    if (srcGroups.length === 1 && ids.length === layout[firstGi].length) {
+      layout[firstGi] = sortCards(ids);
+      justGroupedIdx = firstGi;
+      sel = {}; lastDrawnId = null; saveLayout(); renderRoom();
+      return;
+    }
+
+    var splitWithinSingle = (srcGroups.length === 1);
+    var nonEmptyBefore = 0;
+    for (var i = 0; i < firstGi; i++) {
+      if (layout[i].some(function (id) { return !sel[id]; })) nonEmptyBefore++;
+    }
+    var insertIdx = splitWithinSingle ? nonEmptyBefore + 1 : nonEmptyBefore;
     layout = layout.map(function (g) { return g.filter(function (id) { return !sel[id]; }); }).filter(function (g) { return g.length; });
-    layout.push(sortCards(ids)); sel = {}; lastDrawnId = null; saveLayout(); renderRoom();
+    insertIdx = Math.max(0, Math.min(insertIdx, layout.length));
+    layout.splice(insertIdx, 0, sortCards(ids));
+    justGroupedIdx = insertIdx;
+    sel = {}; lastDrawnId = null; saveLayout(); renderRoom();
   }
   function moveSelectedTo(gi) {
-    var ids = selIds(); if (!ids.length) return;
-    var target = layout[gi];
-    layout = layout.map(function (g) { return g.filter(function (id) { return !sel[id]; }); });
-    target = target.filter(function (id) { return !sel[id]; });
-    var merged = sortCards(target.concat(ids));
-    var idx = layout.findIndex(function (g) { return g === layout[gi]; });
-    layout[gi] = merged; layout = layout.filter(function (g) { return g.length; }); sel = {}; lastDrawnId = null; saveLayout(); renderRoom();
+    var ids = selIds(); if (!ids.length || !layout[gi]) return;
+    var targetGroup = layout[gi];
+    layout = layout.map(function (g, i) {
+      return i === gi ? sortCards(targetGroup.filter(function (id) { return !sel[id]; }).concat(ids)) : g.filter(function (id) { return !sel[id]; });
+    });
+    var nextTarget = layout[gi];
+    layout = layout.filter(function (g) { return g.length; });
+    justGroupedIdx = layout.indexOf(nextTarget);
+    sel = {}; lastDrawnId = null; saveLayout(); renderRoom();
   }
   function autoArrange() {
     var hand = S.hands[me.uid];
@@ -6696,9 +6765,6 @@ button,
           '<div class="discard-card-wrap">' +
             (top !== undefined ? cardHTML(top) : '<div class="card empty-card" style="opacity:.25"></div>') +
           '</div>' +
-          '<div class="draw-indicator-arrow ' + (mineTurn && S.stage === 'draw' ? 'pulse' : '') + '" aria-hidden="true">' +
-            '<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><path d="M5 2.2l7 5.8-7 5.8V2.2z"/></svg>' +
-          '</div>' +
         '</div>' +
       '</div>';
 
@@ -6729,8 +6795,11 @@ button,
       var moveMode = selList.length > 0;
       handHTML = layout.map(function (g, gi) {
         var pill = getGroupPill(g), anySel = g.some(function (id) { return sel[id]; });
-        var pillHTML = pill ? '<div class="group-pill-wrap"><span class="group-pill ' + pill.cls + '">' + pill.text + '</span></div>' : '';
-        return '<div class="group' + (moveMode && !anySel ? ' target' : '') + '" data-g="' + gi + '">' +
+        var pillHTML = pill
+          ? '<div class="group-pill-wrap"><span class="group-pill ' + pill.cls + '">' + pill.text + '</span></div>'
+          : (moveMode && !anySel ? '<div class="group-pill-wrap"><span class="group-move-pill">+ Here</span></div>' : '');
+        var gCls = 'group' + (moveMode && !anySel ? ' target' : '') + (gi === justGroupedIdx ? ' group-just-formed' : '');
+        return '<div class="' + gCls + '" data-g="' + gi + '">' +
           '<div class="cards">' +
             g.map(function (id) {
               var cCls = (sel[id] ? 'sel' : '') + (mineTurn && S.stage === 'discard' && id === lastDrawnId ? ' just-drawn' : '');
@@ -6740,8 +6809,10 @@ button,
           pillHTML +
         '</div>';
       }).join('');
+      justGroupedIdx = -1;
     } else {
       handHTML = '<div class="hand-empty">' + (inGame ? 'You dropped this deal.' : 'You are watching this deal.') + '</div>';
+      justGroupedIdx = -1;
     }
 
     /* Bottom Action Bar */
@@ -6787,7 +6858,7 @@ button,
           myAvatarHTML +
         '</div>' +
         '<div class="bar-right-controls">' +
-          '<button class="game-btn btn-table-group" data-a="group" ' + (selList.length ? '' : 'disabled') + '>Group</button>' +
+          '<button class="game-btn btn-table-group" data-a="group" ' + (canGroupSelection() ? '' : 'disabled') + '>Group</button>' +
           '<button class="game-btn btn-table-discard" data-a="discard" ' + (mineTurn && S.stage === 'discard' && pickSel != null ? '' : 'disabled') + '>Discard</button>' +
         '</div>' +
       '</footer>';
@@ -7737,6 +7808,9 @@ button,
   document.addEventListener('pointerup', function (ev) {
     if (activePointer && ev.pointerId !== activePointer.id) return;
     var wasDragging = drag && drag.on;
+    var tapPt = activePointer;
+    activePointer = null;
+    pointerIsDown = false;
     if (wasDragging) {
       didRealDrag = true;
       endDrag(ev, false);
@@ -7744,14 +7818,12 @@ button,
       drag = null;
     }
 
-    if (!wasDragging && activePointer && ev.pointerId === activePointer.id) {
-      var dist = Math.hypot(ev.clientX - activePointer.x, ev.clientY - activePointer.y);
+    if (!wasDragging && tapPt && ev.pointerId === tapPt.id) {
+      var dist = Math.hypot(ev.clientX - tapPt.x, ev.clientY - tapPt.y);
       if (dist < 10) {
         handleTapOrAction(ev.target, ev);
       }
     }
-    activePointer = null;
-    pointerIsDown = false;
     if (deferredRender) {
       deferredRender = false;
       requestAnimationFrame(function () {
@@ -7795,6 +7867,24 @@ button,
       c.classList.toggle('sel', !!sel[cid]);
     });
     var selList = selIds(), pickSel = selList.length === 1 ? selList[0] : null;
+    var moveMode = selList.length > 0;
+    handEl.querySelectorAll('.group').forEach(function (gEl) {
+      var gi = +gEl.dataset.g;
+      var grp = layout[gi] || [];
+      var anySel = grp.some(function (id) { return !!sel[id]; });
+      var isTgt = moveMode && !anySel;
+      gEl.classList.toggle('target', isTgt);
+      var existingMove = gEl.querySelector('.group-move-pill');
+      var hasStaticPill = !!gEl.querySelector('.group-pill');
+      if (!hasStaticPill) {
+        if (isTgt && !existingMove) {
+          gEl.insertAdjacentHTML('beforeend', '<div class="group-pill-wrap"><span class="group-move-pill">+ Here</span></div>');
+        } else if (!isTgt && existingMove) {
+          var wrap = existingMove.closest('.group-pill-wrap');
+          if (wrap) wrap.remove();
+        }
+      }
+    });
     var discardBtn = document.querySelector('[data-a="discard"]');
     var groupBtn = document.querySelector('[data-a="group"]');
     var inGame = S && S.order.indexOf(me.uid) >= 0 && S.status[me.uid] === 'active';
@@ -7804,7 +7894,7 @@ button,
       else discardBtn.setAttribute('disabled', 'disabled');
     }
     if (groupBtn) {
-      if (selList.length > 0) groupBtn.removeAttribute('disabled');
+      if (canGroupSelection()) groupBtn.removeAttribute('disabled');
       else groupBtn.setAttribute('disabled', 'disabled');
     }
   }
@@ -7825,7 +7915,14 @@ button,
       return;
     }
 
-    // Priority 2: Check for hand card selection strictly inside #hand
+    // Priority 2: Check for moving selected cards when tapping target pill / "+ Here" chip
+    var targetPill = rawTarget.closest('.group.target .group-pill-wrap');
+    if (targetPill && selIds().length) {
+      var tg = targetPill.closest('.group.target');
+      if (tg) { moveSelectedTo(+tg.dataset.g); return; }
+    }
+
+    // Priority 3: Check for hand card selection strictly inside #hand
     var handCard = rawTarget.closest('#hand [data-card]');
     if (handCard) {
       if (!S || S.phase !== 'play') return;
@@ -7836,7 +7933,7 @@ button,
       return;
     }
 
-    // Priority 3: Moving selected cards to a target group
+    // Priority 4: Moving selected cards to a target group container
     var g = rawTarget.closest('.group.target');
     if (g && !rawTarget.closest('[data-card]') && selIds().length) {
       moveSelectedTo(+g.dataset.g);
