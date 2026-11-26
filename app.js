@@ -270,37 +270,93 @@
   /* ================= session ================= */
   var db = null, offline = false, me = { uid: null, name: '' };
   var code = null, room = null, players = {}, S = null, unsubs = [];
-  var sel = {}, layout = [], layoutKey = '', dismissed = '', rulesOpen = false, scoresOpen = false, confirmDrop = false, reactOpen = false, menuOpen = false;
+  var sel = {}, lastDrawnId = null, layout = [], layoutKey = '', dismissed = '', rulesOpen = false, scoresOpen = false, confirmDrop = false, reactOpen = false, menuOpen = false;
   var felt = lsGet('rr-felt') || 'emerald', lastTurnKey = '', botTimer = null, botKey = '', seenReact = {}, wq = Promise.resolve();
   var backTheme = lsGet('rr-back') || 'emerald';
   var deckStyle = lsGet('rr-deck') || 'classic';
   if (window.RummyCards) { RummyCards.setBack(backTheme); RummyCards.setDeck(deckStyle); }
   var evCache = { key: '', ev: null }, playersSig = '', hb = null;
   var titleTimer = null, origTitle = 'Rummy Room', wasMineTurn = false;
-  var leaveModalOpen = false, confirmWrongDeclareCard = null;
+  var leaveModalOpen = false, confirmWrongDeclareCard = null, immersiveMode = false, iosFsGuideOpen = false, iosFsGuideShown = false;
   var dealerAct = null, dealerBubble = null, bubbleTimer = null, lastAnimV = null, lastDealKey = '', endKey = '', animLockUntil = 0, renderPending = false;
   var dragIds = null, drag = null, didRealDrag = false, lastBuzz = -1;
   var pointerIsDown = false, deferredRender = false, activePointer = null, lastTapHandledAt = 0;
   var reduced = false; try { reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { reduced = false; }
 
-  function isFullscreen() {
+  function isIOS() {
+    return typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+  }
+  function isStandalonePWA() {
+    return !!(window.navigator && window.navigator.standalone) || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  }
+  function isNativeFullscreen() {
     return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+  }
+  function isFullscreen() {
+    return isNativeFullscreen() || immersiveMode;
+  }
+  function enterIOSImmersiveFallback() {
+    immersiveMode = true;
+    document.body.classList.add('immersive-mode');
+    try { window.scrollTo(0, 1); } catch (e) {}
+    updateFullscreenBtn();
+    fitHand();
+    if (isIOS() && !isStandalonePWA() && !iosFsGuideShown) {
+      iosFsGuideShown = true;
+      iosFsGuideOpen = true;
+      menuOpen = false;
+      renderRoom();
+    } else {
+      toast('Edge-to-edge full view enabled', true);
+    }
+  }
+  function exitImmersiveFallback() {
+    immersiveMode = false;
+    document.body.classList.remove('immersive-mode');
+    updateFullscreenBtn();
+    fitHand();
+    toast('Standard view restored', true);
   }
   function toggleFullscreen() {
     try {
-      if (!isFullscreen()) {
-        var docEl = document.documentElement;
-        var req = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.mozRequestFullScreen || docEl.msRequestFullscreen;
-        if (req) {
-          req.call(docEl);
+      if (isNativeFullscreen()) {
+        immersiveMode = false;
+        document.body.classList.remove('immersive-mode');
+        var ex = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
+        if (ex) {
+          var pExit = ex.call(document);
+          if (pExit && typeof pExit.catch === 'function') pExit.catch(function () {});
+        }
+        updateFullscreenBtn();
+        return;
+      }
+      if (immersiveMode) {
+        exitImmersiveFallback();
+        return;
+      }
+      var docEl = document.documentElement;
+      var req = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.mozRequestFullScreen || docEl.msRequestFullscreen;
+      if (req) {
+        var res = null;
+        try {
+          res = req.call(docEl, { navigationUI: 'hide' });
+        } catch (optErr) {
+          res = req.call(docEl);
+        }
+        if (res && typeof res.then === 'function') {
+          res.then(function () { updateFullscreenBtn(); }, function () { enterIOSImmersiveFallback(); });
         } else {
-          toast("iPhone: Tap Share \u2192 'Add to Home Screen' and open from the icon before joining for full screen.", true);
+          setTimeout(function () {
+            if (!isNativeFullscreen() && isIOS()) enterIOSImmersiveFallback();
+            else updateFullscreenBtn();
+          }, 120);
         }
       } else {
-        var ex = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
-        if (ex) ex.call(document);
+        enterIOSImmersiveFallback();
       }
-    } catch (e) { /* ignore */ }
+    } catch (e) {
+      enterIOSImmersiveFallback();
+    }
   }
 
   function scheduleRenderRoom() {
@@ -619,7 +675,7 @@
     order.forEach(function (u) { if (base[u] === undefined) base[u] = limit ? alive : 0; });
     var round = fresh ? 0 : ((S && S.round) || 0) + 1;
     var deal = L.newDeal({ order: order, round: round, mode: room.mode, baseTotals: base, now: Date.now() });
-    dismissed = ''; sel = {}; layout = []; layoutKey = '';
+    dismissed = ''; sel = {}; lastDrawnId = null; layout = []; layoutKey = '';
     if (offline) { S = deal; renderRoom(); }
     enqueue(async function () { await stateRef().set(deal); await roomRef().update({ status: 'playing' }); });
   }
@@ -637,6 +693,12 @@
     try {
       var pre = captureFor(a), prev = S, next = L.apply(S, Object.assign({ uid: me.uid }, a), Date.now());
       S = next; confirmDrop = false;
+      if (a.type === 'drawStock' || a.type === 'drawDiscard') {
+        var nh = next.hands[me.uid] || [];
+        lastDrawnId = nh.length ? nh[nh.length - 1] : null;
+      } else {
+        lastDrawnId = null;
+      }
       sfx(a.type === 'discard' ? 'discard' : 'draw');
       renderRoom();
       flyAfter(a, pre, next);
@@ -695,12 +757,14 @@
       tEl.textContent = elTimeStr;
     }
 
-    var activeRing = document.querySelector('.table-seat.turn .seat-turn-ring circle');
-    if (activeRing && secs && left !== null) {
+    var activeRings = document.querySelectorAll('.table-seat.turn .seat-turn-ring circle, .my-seat-avatar.turn .seat-turn-ring circle');
+    if (activeRings.length && secs && left !== null) {
       var pct = Math.max(0, Math.min(1, left / secs));
       var circumference = 289;
-      activeRing.style.strokeDasharray = circumference;
-      activeRing.style.strokeDashoffset = (circumference * (1 - pct)).toFixed(1);
+      Array.prototype.forEach.call(activeRings, function (ring) {
+        ring.style.strokeDasharray = circumference;
+        ring.style.strokeDashoffset = (circumference * (1 - pct)).toFixed(1);
+      });
     }
     if (S.turn === me.uid && left !== null && left > 0 && left <= 3 && left !== lastBuzz) {
       lastBuzz = left; sfx('draw');
@@ -770,7 +834,7 @@
   function groupSelected() {
     var ids = selIds(); if (!ids.length) return;
     layout = layout.map(function (g) { return g.filter(function (id) { return !sel[id]; }); }).filter(function (g) { return g.length; });
-    layout.push(sortCards(ids)); sel = {}; saveLayout(); renderRoom();
+    layout.push(sortCards(ids)); sel = {}; lastDrawnId = null; saveLayout(); renderRoom();
   }
   function moveSelectedTo(gi) {
     var ids = selIds(); if (!ids.length) return;
@@ -779,7 +843,7 @@
     target = target.filter(function (id) { return !sel[id]; });
     var merged = sortCards(target.concat(ids));
     var idx = layout.findIndex(function (g) { return g === layout[gi]; });
-    layout[gi] = merged; layout = layout.filter(function (g) { return g.length; }); sel = {}; saveLayout(); renderRoom();
+    layout[gi] = merged; layout = layout.filter(function (g) { return g.length; }); sel = {}; lastDrawnId = null; saveLayout(); renderRoom();
   }
   function autoArrange() {
     var hand = S.hands[me.uid];
@@ -790,9 +854,9 @@
       var rest = hand.filter(function (id) { return !used[id]; });
       layout = gs.concat(rest.length ? suitLayout(rest) : []);
     } else layout = suitLayout(hand);
-    sel = {}; saveLayout(); renderRoom();
+    sel = {}; lastDrawnId = null; saveLayout(); renderRoom();
   }
-  function sortBySuit() { layout = suitLayout(S.hands[me.uid]); sel = {}; saveLayout(); renderRoom(); }
+  function sortBySuit() { layout = suitLayout(S.hands[me.uid]); sel = {}; lastDrawnId = null; saveLayout(); renderRoom(); }
 
   /* ================= card + hand rendering ================= */
   function cardHTML(id, extra) {
@@ -1071,9 +1135,7 @@
 
   /* ================= SVGs for Royal Haveli Theme ================= */
   var SILHOUETTE_SVG = '<svg class="sil-icon" viewBox="0 0 24 24" width="22" height="22"><path fill="rgba(248,244,230,0.85)" d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>';
-  var CROWN_SVG = '<svg viewBox="0 0 24 24" class="crown-ico" width="20" height="20"><path fill="#f39c12" stroke="#b77a06" stroke-width="1.2" d="M2 19h20l-3-12-5 6-4-10-4 10-5-6z"/></svg>';
   var SIGNAL_SVG = '<svg viewBox="0 0 24 24" class="signal-ico" width="16" height="16" fill="none" stroke="#e74c3c" stroke-width="2.2" stroke-linecap="round"><path d="M1 1l22 22M16.7 11a11 11 0 0 1 2.3 1.5M5 12.5a11 11 0 0 1 5.2-2.4M10.7 5a16 16 0 0 1 11.9 4M1.4 9a16 16 0 0 1 4.7-2.9M8.5 16.1a6 6 0 0 1 7 0M12 20h.01"/></svg>';
-  var GIFT_SVG = '<svg viewBox="0 0 24 24" class="gift-ico" width="14" height="14" fill="#ffffff"><path d="M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8m18-4h-5.07A3 3 0 0 0 12 5.07 3 3 0 0 0 7.07 8H2v4h20V8zM12 5v17"/></svg>';
 
   var AVATAR_PALETTE = ['#204060', '#5c2d66', '#1e5f48', '#8a3324', '#7d4a25', '#1a525f'];
   function playerAvatarBg(u) {
@@ -1086,10 +1148,14 @@
   var EXIT_FULLSCREEN_SVG = '<svg viewBox="0 0 24 24" class="hdr-ico" width="20" height="20" fill="none" stroke="#e6c678" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6m10-10h-6V4m0 6 7-7M3 21l7-7"/></svg>';
 
   function updateFullscreenBtn() {
-    var btn = document.querySelector('[data-a="fullscreen"]');
-    if (btn) {
-      btn.innerHTML = isFullscreen() ? EXIT_FULLSCREEN_SVG : FULLSCREEN_SVG;
-    }
+    var btns = document.querySelectorAll('[data-a="fullscreen"]');
+    btns.forEach(function (btn) {
+      if (btn.classList.contains('top-maroon-btn')) {
+        btn.innerHTML = isFullscreen() ? EXIT_FULLSCREEN_SVG : FULLSCREEN_SVG;
+      } else {
+        btn.textContent = isFullscreen() ? 'Exit Fullscreen' : 'Fullscreen';
+      }
+    });
   }
   document.addEventListener('fullscreenchange', updateFullscreenBtn);
   document.addEventListener('webkitfullscreenchange', updateFullscreenBtn);
@@ -1107,16 +1173,16 @@
 
     var t = L.classify(g, S.wild);
     if (t === 3) {
-      return { cls: 'pill-green', text: 'Pure Sequence' };
+      return { cls: 'pill-green', text: '1st Life' };
     } else if (t === 2) {
       if (pureCount >= 1) {
-        return { cls: 'pill-green', text: 'Sequence' };
+        return { cls: 'pill-green', text: '2nd Life' };
       } else {
         return { cls: 'pill-gold', text: '2nd Life Needed' };
       }
     } else if (t === 1) {
       if (pureCount >= 1 && seqCount >= 2) {
-        return { cls: 'pill-green', text: 'Set' };
+        return { cls: 'pill-green', text: 'Valid Set' };
       } else {
         return { cls: 'pill-gold', text: '2nd Life Needed' };
       }
@@ -1160,20 +1226,12 @@
       '</div>' +
       '<div class="seat-avatar-container">' +
         (isTurn ? '<div class="seat-turn-glow"></div><div class="seat-turn-ring-wrap"><svg class="seat-turn-ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#2ecc71" stroke-width="4"/></svg></div>' : '') +
-        (isHostUser ? '<div class="seat-crown" title="Host">' + CROWN_SVG + '</div>' : '') +
         (isDealerUser ? '<div class="seat-dealer-badge" title="Dealer">D</div>' : '') +
         '<div class="seat-avatar-disc" style="background-color:' + bg + ';">' +
           SILHOUETTE_SVG +
-          '<span class="seat-avatar-initial">' + esc(rawName.charAt(0).toUpperCase()) + '</span>' +
         '</div>' +
         (st !== 'active' ? '<div class="seat-status-tag ' + (st === 'dropped' ? 'tag-drop' : 'tag-out') + '">' + (st === 'dropped' ? 'DROP' : 'OUT') + '</div>' : '') +
         (isAway ? '<div class="seat-away-badge" title="Disconnected">' + SIGNAL_SVG + '</div>' : '') +
-        '<div class="seat-diamond-badge ' + (isLeftSlot ? 'side-outer-left' : 'side-outer-right') + '" title="Points">' +
-          '<span class="diamond-num">' + tot + '</span>' +
-        '</div>' +
-        '<div class="seat-gift-badge ' + (isLeftSlot ? 'side-inner-right' : 'side-inner-left') + '" aria-hidden="true" title="Gift">' +
-          GIFT_SVG +
-        '</div>' +
       '</div>' +
     '</div>';
   }
@@ -1190,7 +1248,7 @@
     var totalOverlaps = N - G;
     var availW = handEl.clientWidth - 20;
 
-    var comfortableOverlap = -Math.round(cw * 0.40);
+    var comfortableOverlap = -Math.round(cw * 0.44);
 
     if (totalOverlaps <= 0) {
       handEl.style.setProperty('--card-overlap', '0px');
@@ -1205,7 +1263,7 @@
 
     var neededNegative = (N * cw + (G - 1) * 12) - availW;
     var overlap = - (neededNegative / totalOverlaps);
-    var maxNegativeOverlap = -Math.round(cw * 0.46);
+    var maxNegativeOverlap = -Math.round(cw * 0.49);
     var chosenOverlap = Math.max(maxNegativeOverlap, Math.min(comfortableOverlap, overlap));
     handEl.style.setProperty('--card-overlap', chosenOverlap.toFixed(1) + 'px');
   }
@@ -1266,10 +1324,9 @@
       '<div class="table-center-row">' +
         '<!-- Stock Pile -->' +
         '<div class="pile pile-stock ' + (canStock ? 'actionable' : '') + '" data-a="stock" title="Draw from Stock">' +
-          '<div class="stock-cards-pair stack deck-3d">' +
+          '<div class="stock-cards-pair stack deck-3d' + (S.cut == null ? ' no-cut' : '') + '">' +
             (S.cut != null ? '<div class="stock-cut-under">' + cardHTML(S.cut, 'cut-card') + '</div>' : '') +
             '<div class="card back stock-card card-1"></div>' +
-            '<div class="card back stock-card card-2"></div>' +
           '</div>' +
         '</div>' +
 
@@ -1285,7 +1342,9 @@
           '<div class="discard-card-wrap">' +
             (top !== undefined ? cardHTML(top) : '<div class="card empty-card" style="opacity:.25"></div>') +
           '</div>' +
-          '<div class="draw-indicator-arrow ' + (mineTurn && S.stage === 'draw' ? 'pulse' : '') + '" aria-hidden="true">▶</div>' +
+          '<div class="draw-indicator-arrow ' + (mineTurn && S.stage === 'draw' ? 'pulse' : '') + '" aria-hidden="true">' +
+            '<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><path d="M5 2.2l7 5.8-7 5.8V2.2z"/></svg>' +
+          '</div>' +
         '</div>' +
       '</div>';
 
@@ -1307,10 +1366,7 @@
     /* Dealer */
     var dealerHTML =
       '<div class="table-dealer-anchor dealer-cell" data-a="dealer">' +
-        '<img src="dealer-placeholder.svg" class="table-dealer-img" alt="Dealer Placeholder">' +
-        '<div class="dealer-tip-badge" aria-hidden="true">' +
-          '<span class="tip-txt">Deal</span>' +
-        '</div>' +
+        '<img src="dealer-lady.png" class="table-dealer-img" alt="Dealer">' +
       '</div>';
 
     /* Main Hand */
@@ -1322,7 +1378,10 @@
         var pillHTML = pill ? '<div class="group-pill-wrap"><span class="group-pill ' + pill.cls + '">' + pill.text + '</span></div>' : '';
         return '<div class="group' + (moveMode && !anySel ? ' target' : '') + '" data-g="' + gi + '">' +
           '<div class="cards">' +
-            g.map(function (id) { return cardHTML(id, sel[id] ? 'sel' : ''); }).join('') +
+            g.map(function (id) {
+              var cCls = (sel[id] ? 'sel' : '') + (mineTurn && S.stage === 'discard' && id === lastDrawnId ? ' just-drawn' : '');
+              return cardHTML(id, cCls.trim());
+            }).join('') +
           '</div>' +
           pillHTML +
         '</div>';
@@ -1341,41 +1400,36 @@
     else if (mineTurn && S.stage === 'draw') toastMsg = 'Tap stock or open card to draw';
 
     var myAvatarHTML =
-      '<div class="table-my-avatar">' +
-        '<div class="seat-avatar-container my-seat-avatar">' +
-          (mineTurn ? '<div class="seat-turn-glow"></div>' : '') +
-          (isHost() ? '<div class="seat-crown" title="Host">' + CROWN_SVG + '</div>' : '') +
+      '<div class="table-my-avatar" title="' + esc(me.name) + '">' +
+        '<div class="seat-avatar-container my-seat-avatar' + (mineTurn ? ' turn' : '') + '">' +
+          (mineTurn ? '<div class="seat-turn-ring-wrap"><svg class="seat-turn-ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#22c55e" stroke-width="5"/></svg></div>' : '') +
           (S.order && S.order[S.dealer] === me.uid ? '<div class="seat-dealer-badge" title="Dealer">D</div>' : '') +
           '<div class="seat-avatar-disc" style="background-color:' + myBg + ';">' +
             SILHOUETTE_SVG +
-            '<span class="seat-avatar-initial">' + esc(myRawName.charAt(0).toUpperCase()) + '</span>' +
-          '</div>' +
-          '<div class="seat-diamond-badge side-outer-left" title="My Points">' +
-            '<span class="diamond-num">' + myTot + '</span>' +
-          '</div>' +
-          '<div class="seat-gift-badge side-inner-right" aria-hidden="true" title="Gift">' +
-            GIFT_SVG +
           '</div>' +
         '</div>' +
+      '</div>';
+
+    var myDeadPts = (inGame && active) ? stats.dead : 0;
+    var pointsBadgeHTML =
+      '<div class="my-points-badge" title="Current Hand Deadwood Points">' +
+        '<span class="pts-lbl">POINTS</span>' +
+        '<span class="pts-val">' + myDeadPts + '</span>' +
       '</div>';
 
     var bottomBarHTML =
       '<footer class="table-bottom-bar">' +
         '<div class="bar-left-controls">' +
-          '<button class="game-btn btn-bar-util" data-a="sort" title="Sort Hand">SORT</button>' +
-          '<button class="game-btn btn-bar-util" data-a="auto" title="Auto Arrange Hand">AUTO</button>' +
-          '<button class="game-btn btn-table-drop" data-a="drop" ' + (mineTurn && S.stage === 'draw' ? '' : 'disabled') + '>' +
-            '<span class="btn-drop-title">' + (confirmDrop ? 'CONFIRM' : 'Drop') + '</span>' +
+          '<button class="game-btn btn-table-drop' + (confirmDrop ? ' confirm' : '') + '" data-a="drop" ' + (mineTurn && S.stage === 'draw' ? '' : 'disabled') + '>' +
+            '<span class="btn-drop-title">' + (confirmDrop ? 'Confirm' : 'Drop') + '</span>' +
             '<span class="btn-drop-pts">' + dropValStr + '</span>' +
           '</button>' +
-          '<button class="game-btn btn-table-show ' + (declCard != null ? 'suggest' : '') + '" data-a="declare" ' + (mineTurn && S.stage === 'discard' ? '' : 'disabled') + '>' +
+          '<button class="game-btn btn-table-show' + (declCard != null ? ' suggest' : '') + '" data-a="declare" ' + (mineTurn && S.stage === 'discard' ? '' : 'disabled') + '>' +
             'Show' +
           '</button>' +
         '</div>' +
         '<div class="bar-center-wrap">' +
-          '<div class="table-toast-strip" id="toastStrip">' +
-            '<span class="toast-strip-text">' + esc(toastMsg) + '</span>' +
-          '</div>' +
+          pointsBadgeHTML +
           myAvatarHTML +
         '</div>' +
         '<div class="bar-right-controls">' +
@@ -1383,6 +1437,14 @@
           '<button class="game-btn btn-table-discard" data-a="discard" ' + (mineTurn && S.stage === 'discard' && pickSel != null ? '' : 'disabled') + '>Discard</button>' +
         '</div>' +
       '</footer>';
+
+    var quickRailHTML =
+      '<div class="table-quick-rail">' +
+        '<button class="game-btn btn-rail-util" data-a="auto" title="Smart Auto-Arrange">' +
+          '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>' +
+          '<span>Auto</span>' +
+        '</button>' +
+      '</div>';
 
     /* Top Left & Top Right Bars */
     var modeNames = { points: 'Points Rummy', pool101: 'Pool 101', pool201: 'Pool 201' };
@@ -1407,17 +1469,10 @@
           (isFullscreen() ? EXIT_FULLSCREEN_SVG : FULLSCREEN_SVG) +
         '</button>' +
         '<button class="top-maroon-btn btn-menu" data-a="menu" aria-label="Table Menu" title="Menu">' +
-          '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-            '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>' +
+          '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="M4 7h16M4 12h16M4 17h16"/>' +
           '</svg>' +
         '</button>' +
-      '</div>';
-
-    var sparkleHTML =
-      '<div class="table-sparkle-br" aria-hidden="true">' +
-        '<svg viewBox="0 0 24 24" width="22" height="22">' +
-          '<path fill="rgba(255,255,255,0.4)" d="M12 0 C12 7, 17 12, 24 12 C17 12, 12 17, 12 24 C12 17, 7 12, 0 12 C7 12, 12 7, 12 0 Z"/>' +
-        '</svg>' +
       '</div>';
 
     var leaveModalHTML = leaveModalOpen ?
@@ -1440,13 +1495,24 @@
       '<button class="btn danger" data-a="confirmwrong" style="min-width:140px;">Declare (-80 Pts)</button>' +
       '</div></div></div>' : '';
 
+    var iosFsModalHTML = iosFsGuideOpen ?
+      '<div class="modal" data-a="closeiosfs"><div class="sheet" style="max-width:400px;text-align:left;">' +
+      '<div class="menu-head"><h3 style="margin:0;color:var(--gold-bright);">iPhone Full Screen</h3><button class="btn icon-btn small ghost" data-a="closeiosfs">✕</button></div>' +
+      '<p style="font-size:13px;color:var(--ink);margin:8px 0 10px;">Edge-to-edge mode is active. Apple blocks browsers from hiding the Safari bar automatically, but you can hide it in one tap:</p>' +
+      '<ul style="font-size:12.5px;color:var(--ink);padding-left:18px;margin:0 0 12px;line-height:1.5;">' +
+        '<li><b>Right now (same game):</b> Tap <b>aA</b> / Page Menu in Safari’s address bar &rarr; <b>Hide Toolbar</b>.</li>' +
+        '<li><b>Every game (App icon):</b> Before starting a game, tap <b>Share</b> &rarr; <b>Add to Home Screen</b> and open Cards24 from that icon.</li>' +
+      '</ul>' +
+      '<div class="row" style="justify-content:flex-end;">' +
+      '<button class="btn gold" data-a="closeiosfs">Got it</button>' +
+      '</div></div></div>' : '';
+
     var menuModalHTML = menuOpen ?
       '<div class="modal" data-a="closemenu"><div class="sheet menu-sheet">' +
       '<div class="menu-head"><h3>Table Menu</h3><button class="btn icon-btn small ghost" data-a="closemenu">✕</button></div>' +
       '<div class="menu-buttons">' +
       '<button class="btn" data-a="scores">Scoreboard</button>' +
       '<button class="btn" data-a="rules">How to Play</button>' +
-      '<button class="btn" data-a="sort">Sort Cards</button>' +
       '<button class="btn" data-a="auto">Auto Arrange Hand</button>' +
       '<button class="btn" data-a="cardback">Card Back (' + backTheme.toUpperCase() + ')</button>' +
       '<button class="btn" data-a="felt">Table Felt (' + felt.toUpperCase() + ')</button>' +
@@ -1472,12 +1538,12 @@
         '<div class="hand-container" id="hand">' +
           handHTML +
         '</div>' +
+        quickRailHTML +
         bottomBarHTML +
-        sparkleHTML +
       '</div>' +
       menuModalHTML +
       (S.phase === 'ended' && dismissed !== S.round + ':' + (S.result.winner) ? resultHTML() : '') +
-      (scoresOpen ? scoresHTML() : '') + (rulesOpen ? rulesHTML() : '') + leaveModalHTML + wrongModalHTML;
+      (scoresOpen ? scoresHTML() : '') + (rulesOpen ? rulesHTML() : '') + leaveModalHTML + wrongModalHTML + iosFsModalHTML;
 
     var handEl = document.getElementById('hand'), keepScroll = handEl ? handEl.scrollLeft : 0;
     $app.innerHTML = html;
@@ -1790,7 +1856,7 @@
     var dealerNode = dealerEl; dealerNode.classList.add('dealing');
     var hidden = [];
     mine.forEach(function (id) { var el = document.querySelector('#hand [data-card="' + id + '"]'); if (el) { el.style.visibility = 'hidden'; hidden.push(el); } });
-    var openId = S.discard[S.discard.length - 1], openEl = document.querySelector('.pile[data-a=pickup] .card'), cutEl = document.querySelector('.wildbox .card');
+    var openId = S.discard[S.discard.length - 1], openEl = document.querySelector('.pile[data-a=pickup] .card'), cutEl = document.querySelector('.stock-cut-under .card, .wildbox .card');
     if (openEl) { openEl.style.visibility = 'hidden'; hidden.push(openEl); }
     if (cutEl) { cutEl.style.visibility = 'hidden'; hidden.push(cutEl); }
     var shown = {}; seq.forEach(function (u) { shown[u] = 0; if (u !== me.uid) setSeatCount(u, 0); });
@@ -2280,6 +2346,7 @@
       case 'scores': menuOpen = false; scoresOpen = true; renderRoom(); break;
       case 'closescores': scoresOpen = false; renderRoom(); break;
       case 'fullscreen': toggleFullscreen(); break;
+      case 'closeiosfs': iosFsGuideOpen = false; renderRoom(); break;
       case 'dismisspwa':
         lsSet('rr-pwa-dismiss', '1');
         var ph = document.getElementById('pwa-hint');
@@ -2432,7 +2499,7 @@
   document.addEventListener('change', function (ev) { if (ev.target.dataset && ev.target.dataset.a === 'timer') setRoom({ turnSecs: +ev.target.value }); });
   document.addEventListener('keydown', function (ev) {
     if (ev.key === 'Enter' && ev.target.id === 'jc') joinRoom(ev.target.value);
-    if (ev.key === 'Escape') { menuOpen = false; rulesOpen = false; scoresOpen = false; reactOpen = false; if (code) renderRoom(); else rerender(); }
+    if (ev.key === 'Escape') { menuOpen = false; rulesOpen = false; scoresOpen = false; reactOpen = false; iosFsGuideOpen = false; if (code) renderRoom(); else rerender(); }
   });
   window.addEventListener('resize', fitHand);
   function rerender() { if (code && room) renderRoom(); else { var jc = document.getElementById('jc'), nm = document.getElementById('nm'); var v = [jc ? jc.value : '', nm ? nm.value : '']; if (nm) me.name = v[1]; renderHome(v[0]); if (rulesOpen) { $app.insertAdjacentHTML('beforeend', rulesHTML()); } } }

@@ -75,7 +75,6 @@ const VIEWPORTS = [
         { name: 'Show Button', sel: '[data-a="declare"]' },
         { name: 'Group Button', sel: '[data-a="group"]' },
         { name: 'Discard Button', sel: '[data-a="discard"]' },
-        { name: 'Sort Button', sel: '[data-a="sort"]' },
         { name: 'Auto Button', sel: '[data-a="auto"]' }
       ];
 

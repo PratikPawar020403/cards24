@@ -69,7 +69,6 @@ const PLAYER_COUNTS = [2, 4, 6];
           '[data-a="discard"]',
           '[data-a="drop"]',
           '[data-a="group"]',
-          '[data-a="sort"]',
           '[data-a="auto"]',
           '[data-a="copy"]',
           '[data-a="react"]',

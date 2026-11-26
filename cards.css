@@ -1,40 +1,44 @@
 /* ==========================================================================
-   Cards24 Indian-Inspired Playing Card Artwork Kit (CSS)
-   Visual language: Warm Ivory paper, Dark Espresso border, Deep Burgundy &
-   Deep Charcoal suits, Emerald Green & Antique Gold card backs,
-   Indian Architectural Jharokha frames for Court Cards, 16-pt Star Mandala Jokers.
+   Cards24 Clean High-Contrast Playing Card Stylesheet (CSS)
+   Visual language: Crisp laminated white card face, clean DM Sans / Inter
+   top-left rank + bold suit icon, crisp bevel separation shadows, and
+   refined gold Wild Joker seal.
    ========================================================================== */
 
 :root {
-  --ink-black: #1f2124;       /* Deep Charcoal */
-  --ink-red: #781d2d;         /* Deep Burgundy / Wine Red */
+  --ink-black: #111827;       /* Crisp True Black */
+  --ink-red: #dc2626;         /* Crisp Vivid Red */
   --ink-blue: #165ba8;        /* Four-colour Diamonds */
   --ink-green: #146c43;       /* Four-colour Clubs */
-  --border-dark: #281e18;     /* Dark Espresso Brown Border */
-  --paper-ivory: #f8f4e6;     /* Warm Ivory / Cream */
-  --gold-antique: #c8a452;    /* Antique Gold */
-  --gold-stroke: #8a6a1c;
-  --green-emerald: #114a2e;   /* Deep Emerald Green */
+  --border-dark: #cbd5e1;     /* Clean Paper Edge */
+  --paper-ivory: #ffffff;     /* Pure Crisp White */
+  --gold-antique: #d97706;
+  --gold-stroke: #92400e;
+  --green-emerald: #114a2e;
   --back-img: none;
 }
 
 /* Base Playing Card */
 .card {
-  background: var(--paper-ivory);
+  background: linear-gradient(180deg, #ffffff 0%, #f5f7fa 100%);
   color: var(--ink-black);
   position: relative;
   user-select: none;
   -webkit-user-select: none;
-  border-radius: calc(var(--cw) * .085);
-  border: max(1.5px, calc(var(--cw) * 0.035)) solid var(--border-dark);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, .4);
-  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  border-radius: calc(var(--cw) * .088);
+  border: 1px solid var(--border-dark);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    -2px 0 4px rgba(0, 0, 0, 0.16),
+    0 3px 8px rgba(0, 0, 0, 0.42);
+  font-family: 'DM Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-weight: 700;
   box-sizing: border-box;
   flex: none;
   width: var(--cw);
   height: var(--ch, calc(var(--cw) * 1.42));
   will-change: transform;
+  overflow: hidden;
   transition: transform 0.15s cubic-bezier(0.2, 0.8, 0.3, 1), box-shadow 0.15s ease;
 }
 
@@ -44,7 +48,7 @@
 [data-deck="four"] .card.su2 { color: var(--ink-blue); }
 [data-deck="four"] .card.su3 { color: var(--ink-green); }
 
-/* Center Artwork Layer */
+/* Center Artwork Layer & High-Res Court/Joker Portraits */
 .card .art {
   position: absolute;
   inset: 0;
@@ -53,128 +57,97 @@
   pointer-events: none;
   fill: currentColor;
 }
-
-/* Corner Indices (Top-Left & Bottom-Right Mirrored) */
-.card .tl, .card .br {
+.card .court-img {
   position: absolute;
+  right: calc(var(--cw) * .04);
+  bottom: calc(var(--cw) * .03);
+  width: calc(var(--cw) * .68);
+  height: calc(var(--cw) * 1.00);
+  object-fit: contain;
+  object-position: bottom right;
+  pointer-events: none;
+  z-index: 1;
+}
+.card .joker-img {
+  position: absolute;
+  right: calc(var(--cw) * .04);
+  bottom: calc(var(--cw) * .03);
+  width: calc(var(--cw) * .72);
+  height: calc(var(--cw) * 1.05);
+  object-fit: contain;
+  object-position: bottom right;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Clean Top-Left Index (Sharp geometric DM Sans + crisp suit) */
+.card .tl {
+  position: absolute;
+  left: calc(var(--cw) * .06);
+  top: calc(var(--cw) * .055);
+  width: calc(var(--cw) * .38);
   display: flex;
   flex-direction: column;
   align-items: center;
   line-height: 1;
   pointer-events: none;
+  z-index: 2;
 }
-.card .tl {
-  left: calc(var(--cw) * .075);
-  top: calc(var(--cw) * .05);
-}
-.card .br {
-  right: calc(var(--cw) * .075);
-  bottom: calc(var(--cw) * .05);
-  transform: rotate(180deg);
-}
-.card .tl b, .card .br b {
-  font-size: calc(var(--cw) * .30);
+.card .tl b {
+  font-size: calc(var(--cw) * .45);
   font-weight: 700;
-  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
-  letter-spacing: -.02em;
-  line-height: .92;
+  font-family: 'DM Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  letter-spacing: -.04em;
+  line-height: .94;
+  font-variant-numeric: tabular-nums;
+}
+.card.rank-10 .tl b {
+  font-size: calc(var(--cw) * .37);
+  letter-spacing: -.07em;
 }
 .card .ci {
-  width: calc(var(--cw) * .22);
-  height: calc(var(--cw) * .22);
+  width: calc(var(--cw) * .34);
+  height: calc(var(--cw) * .34);
   fill: currentColor;
-  margin-top: calc(var(--cw) * .015);
+  margin-top: calc(var(--cw) * .04);
 }
 
-/* Court Cards (Jack, Queen, King) */
-.card.court {
-  color: var(--ink-black);
-}
-.card.court.su1, .card.court.su2 {
-  color: var(--ink-red);
-}
-.card .rk-letter {
-  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
-  font-size: 46px;
-  font-weight: 700;
-}
-
-/* Joker Cards (Charcoal and Burgundy) */
+/* Printed Joker Corner Index */
 .card.joker {
-  background: var(--paper-ivory);
+  background: linear-gradient(180deg, #ffffff 0%, #fefce8 100%);
   color: var(--ink-black);
 }
 .card.joker.red-joker {
   color: var(--ink-red);
 }
-.card.joker .tl, .card.joker .br {
-  display: none;
+.card.joker .joker-tl b {
+  font-size: calc(var(--cw) * .42);
 }
-.card.joker .joker-vtxt {
-  position: absolute;
-  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  font-size: calc(var(--cw) * .125);
-  font-weight: 700;
-  letter-spacing: .22em;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  line-height: 1.15;
-  pointer-events: none;
-  color: currentColor;
-}
-.card.joker .joker-vtxt.left {
-  left: calc(var(--cw) * .065);
-  top: 50%;
-  transform: translateY(-50%);
-}
-.card.joker .joker-vtxt.right {
-  right: calc(var(--cw) * .065);
-  top: 50%;
-  transform: translateY(-50%) rotate(180deg);
-}
-.card.joker .joker-star {
-  position: absolute;
-  font-size: calc(var(--cw) * .16);
+.card.joker .jkr-sub {
+  font-size: calc(var(--cw) * .32);
   line-height: 1;
-  pointer-events: none;
-  color: currentColor;
-}
-.card.joker .joker-star.tr {
-  right: calc(var(--cw) * .08);
-  top: calc(var(--cw) * .06);
-}
-.card.joker .joker-star.bl {
-  left: calc(var(--cw) * .08);
-  bottom: calc(var(--cw) * .06);
+  margin-top: calc(var(--cw) * .04);
+  color: #d97706;
 }
 
-/* Wild Card Indicator: Gold Coin Badge Top-Right */
-.card.wild::after {
-  content: 'W';
-  position: absolute;
-  right: calc(var(--cw) * .06);
-  top: calc(var(--cw) * .06);
-  width: calc(var(--cw) * .27);
-  height: calc(var(--cw) * .27);
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--gold-antique);
-  color: #231703;
-  font: 800 calc(var(--cw) * .2) / 1 var(--font-body, system-ui);
-  box-shadow: 0 0 0 1px #8a5d14, 0 1px 3px rgba(0, 0, 0, .4);
-  z-index: 2;
-  pointer-events: none;
+/* Wild Joker Rank Indicator: Subtle Gold Inner Edge Highlight */
+.card.wild {
+  box-shadow:
+    inset 0 0 0 1.5px rgba(217, 119, 6, 0.55),
+    -2px 0 4px rgba(0, 0, 0, 0.16),
+    0 3px 8px rgba(0, 0, 0, 0.42);
 }
-.card.joker.wild::after {
-  display: none;
+
+/* Freshly Drawn Card Subtle Lift */
+.card.just-drawn {
+  transform: translateY(-7px);
+  box-shadow: 0 0 0 2px #38bdf8, 0 6px 14px rgba(0, 0, 0, 0.45);
 }
 
 /* Card Selection & Interaction States */
 .card.sel {
-  transform: translateY(-12px) !important;
-  box-shadow: 0 0 0 2px var(--gold-antique), 0 0 16px rgba(200, 164, 82, 0.55), 0 10px 22px rgba(0, 0, 0, 0.6) !important;
+  transform: translateY(-16px) !important;
+  box-shadow: 0 0 0 2.5px #f59e0b, 0 0 16px rgba(245, 158, 11, 0.55), 0 10px 22px rgba(0, 0, 0, 0.55) !important;
   z-index: 10;
 }
 .card.ghosted {
@@ -190,11 +163,11 @@
   transition: width 0.15s ease, margin-right 0.15s ease, opacity 0.15s ease;
 }
 
-/* Card Back: Emerald Green with Antique Gold Border & Center Lotus Mandala */
+/* Card Back */
 .back {
   background: var(--back-img) center / 100% 100% no-repeat, #114a2e;
-  border: max(1.5px, calc(var(--cw) * 0.035)) solid var(--border-dark);
-  border-radius: calc(var(--cw) * .085);
+  border: max(1.5px, calc(var(--cw) * 0.03)) solid #1f2937;
+  border-radius: calc(var(--cw) * .088);
   box-shadow: 0 2px 5px rgba(0, 0, 0, .45);
   width: var(--cw);
   height: var(--ch, calc(var(--cw) * 1.42));
@@ -208,30 +181,32 @@
   --ch: calc(var(--cw) * 1.42) !important;
   width: var(--cw) !important;
   height: var(--ch) !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35) !important;
   border-width: 1px !important;
-  border-radius: calc(var(--cw) * 0.085) !important;
+  border-radius: calc(var(--cw) * 0.088) !important;
 }
 .card.small .tl {
-  left: calc(var(--cw) * .07);
-  top: calc(var(--cw) * .04);
+  left: calc(var(--cw) * .055);
+  top: calc(var(--cw) * .045);
+  width: calc(var(--cw) * .46);
 }
 .card.small .tl b {
-  font-size: calc(var(--cw) * .32);
+  font-size: calc(var(--cw) * .46);
+}
+.card.small.rank-10 .tl b {
+  font-size: calc(var(--cw) * .37);
 }
 .card.small .ci {
-  width: calc(var(--cw) * .23);
-  height: calc(var(--cw) * .23);
+  width: calc(var(--cw) * .36);
+  height: calc(var(--cw) * .36);
+  margin-top: calc(var(--cw) * .03);
 }
-.card.small .br { display: none !important; }
-.card.small .joker-vtxt { display: none !important; }
-.card.small .joker-star { display: none !important; }
-.card.small.wild::after {
-  width: calc(var(--cw) * .25);
-  height: calc(var(--cw) * .25);
-  font-size: calc(var(--cw) * .18);
-  right: 2px;
-  top: 2px;
+.card.small .court-img,
+.card.small .joker-img {
+  right: 1px;
+  bottom: 1px;
+  width: calc(var(--cw) * .62);
+  height: calc(var(--cw) * .90);
 }
 
 /* 3D Flyer Animations for Deal, Draw & Discard */

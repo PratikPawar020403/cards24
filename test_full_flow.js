@@ -166,17 +166,7 @@ async function touchTap(page, selector, desc) {
       failedTotal++;
     }
 
-    // 6. Touch Tap Sort Button
-    try {
-      await page.waitForSelector('button[data-a="sort"]', { state: 'visible', timeout: 3000 });
-      await touchTap(page, 'button[data-a="sort"]', 'Sort button');
-      await page.waitForTimeout(60);
-      console.log('  [PASS] 6. Touch Tap Sort Button');
-      passedTotal++;
-    } catch (e) {
-      console.log('  [FAIL] 6. Sort Button:', e.message);
-      failedTotal++;
-    }
+    // 6. Touch Tap Group Button (skip Sort since removed)
 
     // 7. Touch Tap Group Button
     try {

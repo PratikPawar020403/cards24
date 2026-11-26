@@ -173,24 +173,7 @@ const path = require('path');
   }
 
   // =========================================================================
-  // TEST 6: Sort Button Tap
-  // =========================================================================
-  {
-    const page = await createGamePage();
-    await setupGame(page, 'draw', true);
-    const sortBtn = await page.evaluate(() => {
-      const el = document.querySelector('[data-a="sort"]');
-      const r = el.getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-    });
-    await page.touchscreen.tap(sortBtn.x, sortBtn.y);
-    await page.waitForTimeout(100);
-    results.push({ name: 'Sort Button Tap', pass: true });
-    await page.close();
-  }
-
-  // =========================================================================
-  // TEST 7: Fullscreen Button Tap & Hit Area
+  // TEST 6: Fullscreen Button Tap & Hit Area
   // =========================================================================
   {
     const page = await createGamePage();
