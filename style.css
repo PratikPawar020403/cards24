@@ -566,7 +566,7 @@ body.immersive-mode .table-top-left .table-mode-meta {
 }
 .stock-cards-pair {
   position: relative;
-  width: calc(var(--cw) * 1.46);
+  width: calc(var(--cw) * 1.88);
   height: var(--ch);
 }
 .stock-cards-pair.no-cut {
@@ -586,7 +586,7 @@ body.immersive-mode .table-top-left .table-mode-meta {
     0 5px 12px rgba(0, 0, 0, 0.65);
 }
 .stock-cards-pair .stock-card.card-1 {
-  left: calc(var(--cw) * 0.46);
+  left: calc(var(--cw) * 0.88);
   z-index: 2;
 }
 .stock-cards-pair.no-cut .stock-card.card-1 {
@@ -599,6 +599,29 @@ body.immersive-mode .table-top-left .table-mode-meta {
   width: var(--cw);
   height: var(--ch);
   z-index: 1;
+  transform: rotate(-6deg);
+  transform-origin: bottom right;
+  pointer-events: none;
+}
+.cut-joker-tag {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: #18181b;
+  border: 1px solid #E5A23B;
+  color: #E5A23B;
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: clamp(7.5px, 1.15vh, 9.5px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+  z-index: 4;
+  pointer-events: none;
 }
 .show-here-slot {
   width: var(--cw);
@@ -881,7 +904,7 @@ body.immersive-mode .table-top-left .table-mode-meta {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  bottom: clamp(52px, 10.5vh, 76px);
+  bottom: clamp(56px, 11.2vh, 76px);
   width: 94vw;
   max-width: 1320px;
   display: flex;
@@ -891,8 +914,10 @@ body.immersive-mode .table-top-left .table-mode-meta {
   overflow-y: visible;
   scrollbar-width: none;
   z-index: 18;
+  padding-top: 22px;
   padding-bottom: 18px;
   pointer-events: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .hand-container::-webkit-scrollbar { display: none; }
 .hand-container .group {
@@ -1311,11 +1336,11 @@ body.immersive-mode .table-top-left .table-mode-meta {
   .table-stadium-wrap {
     left: 16%;
     right: 16%;
-    top: 15%;
-    height: 39%;
+    top: 13%;
+    height: 37%;
   }
   .table-center-row {
-    top: 62%;
+    top: 58%;
     width: 82%;
     --cw: 44px;
     --ch: calc(var(--cw) * 1.42);
@@ -1333,8 +1358,8 @@ body.immersive-mode .table-top-left .table-mode-meta {
   .table-dealer-img {
     height: 44px;
   }
-  .table-seat.slot-LM { left: 11.5%; top: 38%; }
-  .table-seat.slot-RM { left: 86%; top: 38%; }
+  .table-seat.slot-LM { left: 11.5%; top: 35.5%; }
+  .table-seat.slot-RM { left: 86%; top: 35.5%; }
   .table-seat.slot-TL { left: 30.5%; top: 13%; }
   .table-seat.slot-TL2 { left: 40%; top: 12%; }
   .table-seat.slot-TR { left: 70%; top: 13%; }
@@ -1344,8 +1369,12 @@ body.immersive-mode .table-top-left .table-mode-meta {
     bottom: calc(100% + 1px);
   }
   .hand-container {
-    bottom: 52px;
-    padding-bottom: 14px;
+    bottom: 50px;
+    padding-top: 14px;
+    padding-bottom: 13px;
+  }
+  .hand-container .group .cards .card.sel {
+    transform: translateY(-11px) !important;
   }
   .hand-container .group .cards {
     --cw: 45px;
@@ -4041,28 +4070,37 @@ body.immersive-mode .table-top-left .table-mode-meta {
   pointer-events: none;
   z-index: 10000;
   display: flex;
-  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 16px rgba(245, 212, 136, 0.6));
+  filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.72));
   cursor: grabbing;
   will-change: transform;
 }
 .dragghost .card {
-  --cw: clamp(48px, min(6.5vw, 13vh), 78px);
-  --ch: calc(var(--cw) * 1.5);
-  width: var(--cw);
-  height: var(--ch);
+  width: var(--cw, 60px);
+  height: var(--ch, 85px);
+}
+.dragghost .card:not(:last-child) {
+  margin-right: var(--ghost-overlap, -24px);
 }
 
 .card.ghosted {
-  opacity: 0 !important;
-  width: 0 !important;
-  min-width: 0 !important;
-  max-width: 0 !important;
-  margin-right: 0 !important;
-  padding: 0 !important;
-  border-width: 0 !important;
-  overflow: hidden !important;
+  opacity: 0.2 !important;
+  transform: scale(0.95) !important;
+  filter: grayscale(0.35);
   pointer-events: none !important;
-  transition: width 0.15s ease, margin-right 0.15s ease, opacity 0.15s ease;
+  box-shadow: none !important;
+}
+
+.drop-insert-bar {
+  position: fixed;
+  width: 4px;
+  border-radius: 99px;
+  background: #f59e0b;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.7);
+  pointer-events: none;
+  z-index: 9998;
+}
+.hand-container .group.over {
+  filter: drop-shadow(0 0 10px rgba(245, 158, 11, 0.35));
 }
 
 body.is-dragging-card {
@@ -4077,11 +4115,11 @@ body.is-dragging-card .hand-container {
   overscroll-behavior: none !important;
 }
 
-/* Open Discard Pile & Finish Pile drop target glow & scaling */
+/* Open Discard Pile & Finish Pile drop target highlight & scaling */
 .table-center-row .pile.pile-discard.drop-target-active {
   filter: drop-shadow(0 0 16px rgba(245, 166, 35, 0.75)) drop-shadow(0 0 4px rgba(255, 255, 255, 0.5));
   transform: scale(1.05);
-  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.25, 1), filter 0.18s ease;
+  transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.25, 1), filter 0.16s ease;
 }
 .table-center-row .pile.pile-discard.over,
 .table-center-row .pile.pile-discard.drop-target-active.over {
@@ -4093,7 +4131,7 @@ body.is-dragging-card .hand-container {
   border-color: #5fe39b;
   box-shadow: 0 0 18px rgba(95, 227, 155, 0.7);
   transform: scale(1.05);
-  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.25, 1), box-shadow 0.18s ease, border-color 0.18s ease;
+  transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.25, 1), box-shadow 0.16s ease, border-color 0.16s ease;
 }
 .table-center-row .pile.finish-pile.over .show-here-slot,
 .table-center-row .pile.finish-pile.drop-target-active.over .show-here-slot {
@@ -4112,4 +4150,11 @@ body.is-dragging-card .hand-container {
   will-change: transform, opacity;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65), 0 0 16px rgba(245, 212, 136, 0.5);
   border-radius: 6px;
+}
+
+/* Mobile touch feel polish */
+button,
+[data-a],
+.card {
+  -webkit-tap-highlight-color: transparent;
 }

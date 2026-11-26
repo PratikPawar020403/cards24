@@ -281,6 +281,7 @@
   var dealerAct = null, dealerBubble = null, bubbleTimer = null, lastAnimV = null, lastDealKey = '', endKey = '', animLockUntil = 0, renderPending = false;
   var dragIds = null, drag = null, didRealDrag = false, lastBuzz = -1;
   var pointerIsDown = false, deferredRender = false, activePointer = null, lastTapHandledAt = 0;
+  var pendingBots = 0, dropBarEl = null;
   var reduced = false; try { reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { reduced = false; }
 
   function isIOS() {
@@ -600,6 +601,7 @@
     unsubs.push(playersCol().onSnapshot(function (s) {
       var m = {}, sigObj = {}; s.docs.forEach(function (d) { var v = d.data(); m[d.id] = v; var c = Object.assign({}, v); delete c.seen; sigObj[d.id] = c; });
       players = m;
+      pendingBots = 0;
       Object.keys(m).forEach(function (u) { var r = m[u].react; if (r && r.t !== seenReact[u]) { if (seenReact[u] !== undefined) floatEmoji(r.e, u); seenReact[u] = r.t; } });
       var sig = JSON.stringify(sigObj);
       if (sig !== playersSig) { playersSig = sig; scheduleRenderRoom(); }
@@ -622,7 +624,7 @@
   }
   window.addEventListener('offline', function () { netBanner(true); });
   window.addEventListener('online', function () { netBanner(false); beat(); toast('Back online', true); });
-  function unsubAll() { clearInterval(hb); unsubs.forEach(function (u) { try { u(); } catch (e) { /* already closed */ } }); unsubs = []; clearInterval(tick); clearTimeout(botTimer); botKey = ''; }
+  function unsubAll() { clearInterval(hb); unsubs.forEach(function (u) { try { u(); } catch (e) { /* already closed */ } }); unsubs = []; clearInterval(tick); clearTimeout(botTimer); botKey = ''; pendingBots = 0; }
 
   /* ================= actions ================= */
   function leaveRoom() {
@@ -653,11 +655,29 @@
   }
 
   function addBot() {
-    var names = ['Aarav', 'Kavya', 'Rohan', 'Meera', 'Vikram', 'Isha', 'Kabir', 'Anaya'];
+    if (!code || !isHost()) return;
+    if (sortedPlayers().length + pendingBots >= 6) {
+      toast('Table is full (6 players max).');
+      return;
+    }
+    var names = ['Aarav', 'Kavya', 'Rohan', 'Meera', 'Vikram', 'Isha'];
     var taken = {}; sortedPlayers().forEach(function (p) { taken[p.name] = 1; });
     var nm = names.filter(function (n) { return !taken[n + ' (bot)']; })[0] || 'Bot';
     var u = 'bot-' + rid(5);
-    enqueue(function () { return db.doc('rooms/' + code + '/players/' + u).set({ uid: u, name: nm + ' (bot)', joinedAt: Date.now(), bot: true }); });
+    pendingBots++;
+    if (room && room.status === 'lobby') renderLobby();
+    enqueue(async function () {
+      try {
+        var ps = await playersCol().get();
+        if (ps.size >= 6) {
+          toast('Table is full (6 players max).');
+          return;
+        }
+        await db.doc('rooms/' + code + '/players/' + u).set({ uid: u, name: nm + ' (bot)', joinedAt: Date.now(), bot: true });
+      } finally {
+        pendingBots = Math.max(0, pendingBots - 1);
+      }
+    });
   }
   function removePlayer(u) { enqueue(function () { return db.doc('rooms/' + code + '/players/' + u).delete(); }); }
   function setRoom(patch) { enqueue(function () { return roomRef().update(patch); }); }
@@ -685,13 +705,14 @@
     dismissed = '';
   }
 
-  function act(a) {
+  function act(a, opts) {
+    opts = opts || {};
     if (!S || Date.now() < dealUntil) {
       if (Date.now() < dealUntil) toast('Cards are being dealt');
       return;
     }
     try {
-      var pre = captureFor(a), prev = S, next = L.apply(S, Object.assign({ uid: me.uid }, a), Date.now());
+      var pre = opts.skipFly ? null : captureFor(a), prev = S, next = L.apply(S, Object.assign({ uid: me.uid }, a), Date.now());
       S = next; confirmDrop = false;
       if (a.type === 'drawStock' || a.type === 'drawDiscard') {
         var nh = next.hands[me.uid] || [];
@@ -700,8 +721,9 @@
         lastDrawnId = null;
       }
       sfx(a.type === 'discard' ? 'discard' : 'draw');
+      animLockUntil = 0;
       renderRoom();
-      flyAfter(a, pre, next);
+      if (!opts.skipFly) flyAfter(a, pre, next);
       enqueue(function () { return commit(next, prev, false); });
     } catch (e) {
       sfx('err');
@@ -1076,11 +1098,11 @@
                 '<div class="panel-header-row">' +
                   '<div class="players-count-box">' +
                     '<span class="panel-eyebrow">SEATED PLAYERS</span>' +
-                    '<span class="players-count-chip">' + ps.length + ' / 6</span>' +
+                    '<span class="players-count-chip">' + Math.min(ps.length, 6) + ' / 6</span>' +
                   '</div>' +
-                  (host ? '<button class="btn lobby-addbot-btn" data-a="addbot" ' + (ps.length >= 6 ? 'disabled' : '') + ' title="Add computer player">' +
+                  (host ? '<button class="btn lobby-addbot-btn" data-a="addbot" ' + (ps.length + pendingBots >= 6 ? 'disabled' : '') + ' title="Add computer player">' +
                     '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>' +
-                    '<span>Add Bot</span>' +
+                    '<span>' + (ps.length >= 6 ? 'Table Full' : 'Add Bot') + '</span>' +
                   '</button>' : '') +
                 '</div>' +
                 '<div class="lobby-seats-grid">' + seats + '</div>' +
@@ -1325,7 +1347,7 @@
         '<!-- Stock Pile -->' +
         '<div class="pile pile-stock ' + (canStock ? 'actionable' : '') + '" data-a="stock" title="Draw from Stock">' +
           '<div class="stock-cards-pair stack deck-3d' + (S.cut == null ? ' no-cut' : '') + '">' +
-            (S.cut != null ? '<div class="stock-cut-under">' + cardHTML(S.cut, 'cut-card') + '</div>' : '') +
+            (S.cut != null ? '<div class="stock-cut-under">' + cardHTML(S.cut, 'cut-card') + '<span class="cut-joker-tag">JOKER</span></div>' : '') +
             '<div class="card back stock-card card-1"></div>' +
           '</div>' +
         '</div>' +
@@ -1786,7 +1808,7 @@
   function captureFor(a) {
     try {
       var r = null;
-      if (a.type === 'drawStock') r = rectOf('.pile[data-a=stock] .stack');
+      if (a.type === 'drawStock') r = rectOf('.pile[data-a=stock] .stock-card.card-1') || rectOf('.pile[data-a=stock] .stack');
       else if (a.type === 'drawDiscard') r = rectOf('.pile[data-a=pickup] .card');
       else if (a.type === 'discard') r = rectOf('#hand [data-card="' + a.card + '"]');
       return r;
@@ -1796,25 +1818,30 @@
     o = o || {};
     var f = from && from.getBoundingClientRect ? from.getBoundingClientRect() : from, t = to && to.getBoundingClientRect ? to.getBoundingClientRect() : to;
     if (!f || !t || reduced) { if (o.hide) o.hide.style.visibility = ''; if (o.done) o.done(); return; }
-    var base = rectOf('.pile[data-a=stock] .stack') || { width: 50, height: 70 }, w = base.width, h = base.height;
+    var refW = (t.width && t.width > 20) ? t.width : (f.width && f.width > 20 ? f.width : 60);
+    var refH = (t.height && t.height > 28) ? t.height : refW * 1.42;
+    var w = refW, h = refH;
     var isBack = html.indexOf('class="back"') >= 0;
     var front = o.flip || (isBack ? '' : html), back = isBack ? html : '<div class="back"></div>';
     var startUp = !o.flip && !isBack, endUp = !!o.flip || startUp;
-    var el = document.createElement('div'); el.className = 'flyer'; el.style.width = w + 'px'; el.style.height = h + 'px';
+    var el = document.createElement('div'); el.className = 'flyer';
+    el.style.width = w + 'px'; el.style.height = h + 'px';
+    el.style.setProperty('--cw', w.toFixed(1) + 'px');
+    el.style.setProperty('--ch', h.toFixed(1) + 'px');
     el.innerHTML = '<div class="fi"><div class="ff">' + front + '</div><div class="fb">' + back + '</div></div>';
     document.body.appendChild(el);
     var x0 = f.left + f.width / 2 - w / 2, y0 = f.top + f.height / 2 - h / 2, x1 = t.left + t.width / 2 - w / 2, y1 = t.top + t.height / 2 - h / 2;
-    var s0 = o.s0 == null ? 1 : o.s0, s1 = o.s1 == null ? 1 : o.s1, dur = o.dur || 420, rot = o.rot == null ? (x1 > x0 ? 8 : -8) : o.rot;
-    var mx = (x0 + x1) / 2, my = (y0 + y1) / 2 - Math.min(40, Math.abs(y1 - y0) * .25 + 16);
+    var naturalS0 = (f.width && w) ? (f.width / w) : 1;
+    var s0 = o.s0 == null ? naturalS0 : o.s0, s1 = o.s1 == null ? 1 : o.s1, dur = o.dur || 320, rot = o.rot == null ? (x1 > x0 ? 6 : -6) : o.rot;
+    var mx = (x0 + x1) / 2, my = (y0 + y1) / 2 - Math.min(34, Math.abs(y1 - y0) * .22 + 14);
     function T(x, y, sc, r) { return 'translate(' + x + 'px,' + y + 'px) scale(' + sc + ') rotate(' + r + 'deg)'; }
     var fi = el.firstChild; fi.style.transform = 'rotateY(' + (startUp ? 180 : 0) + 'deg)';
     if (o.hide) o.hide.style.visibility = 'hidden';
-    animLockUntil = Math.max(animLockUntil, Date.now() + dur + 40);
-    var an = el.animate([{ transform: T(x0, y0, s0, 0) }, { transform: T(mx, my, Math.max(s0, s1) * 1.08, rot), offset: .5 }, { transform: T(x1, y1, s1, 0) }], { duration: dur, easing: 'cubic-bezier(.22,.8,.25,1)', fill: 'forwards' });
-    if (startUp !== endUp) fi.animate([{ transform: 'rotateY(' + (startUp ? 180 : 0) + 'deg)' }, { transform: 'rotateY(' + (endUp ? 180 : 0) + 'deg)' }], { duration: dur * .85, easing: 'ease-in-out', fill: 'forwards' });
+    var an = el.animate([{ transform: T(x0, y0, s0, 0) }, { transform: T(mx, my, Math.max(s0, s1) * 1.06, rot), offset: .5 }, { transform: T(x1, y1, s1, 0) }], { duration: dur, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
+    if (startUp !== endUp) fi.animate([{ transform: 'rotateY(' + (startUp ? 180 : 0) + 'deg)' }, { transform: 'rotateY(' + (endUp ? 180 : 0) + 'deg)' }], { duration: dur * .82, easing: 'ease-in-out', fill: 'forwards' });
     var fin = false;
     function end() { if (fin) return; fin = true; el.remove(); if (o.hide) o.hide.style.visibility = ''; if (o.done) o.done(); }
-    an.onfinish = end; setTimeout(end, dur + 600);
+    an.onfinish = end; setTimeout(end, dur + 500);
   }
   function flyAfter(a, pre, next) {
     try {
@@ -1823,11 +1850,12 @@
       if (a.type === 'drawStock' || a.type === 'drawDiscard') {
         var id = hand[hand.length - 1], tgt = document.querySelector('#hand [data-card="' + id + '"]');
         if (!tgt) return;
-        if (a.type === 'drawStock') fly(pre, tgt, '<div class="back"></div>', { hide: tgt, flip: cardHTML(id), dur: 480 });
-        else fly(pre, tgt, cardHTML(id), { hide: tgt, dur: 380 });
+        try { if (tgt.scrollIntoView) tgt.scrollIntoView({ behavior: 'instant', inline: 'nearest', block: 'nearest' }); } catch (e) {}
+        if (a.type === 'drawStock') fly(pre, tgt, '<div class="back"></div>', { hide: tgt, flip: cardHTML(id), dur: 300 });
+        else fly(pre, tgt, cardHTML(id), { hide: tgt, dur: 260 });
       } else if (a.type === 'discard') {
         var top = document.querySelector('.pile[data-a=pickup] .card');
-        if (top) fly(pre, top, cardHTML(a.card), { hide: top, dur: 360 });
+        if (top) fly(pre, top, cardHTML(a.card), { hide: top, dur: 220 });
       }
     } catch (e) { /* animation is cosmetic */ }
   }
@@ -1838,17 +1866,17 @@
   function remoteFlights() {
     var e = S.last; if (!e || e.u === me.uid) return;
     var to = seatTarget(e.u); if (!to) return;
-    var stockR = rectOf('.pile[data-a=stock] .stack'), openEl = document.querySelector('.pile[data-a=pickup] .card');
-    if (e.a === 'stock') fly(stockR, to, '<div class="back"></div>', { s1: .42 });
-    else if (e.a === 'pickup' && e.c != null && openEl) fly(openEl, to, cardHTML(e.c), { s1: .42 });
-    else if (e.a === 'discard' && e.c != null && openEl) fly(to, openEl, '<div class="back"></div>', { flip: cardHTML(e.c), s0: .42, hide: openEl, dur: 460 });
+    var stockR = rectOf('.pile[data-a=stock] .stock-card.card-1') || rectOf('.pile[data-a=stock] .stack'), openEl = document.querySelector('.pile[data-a=pickup] .card');
+    if (e.a === 'stock') fly(stockR, to, '<div class="back"></div>', { s1: .42, dur: 300 });
+    else if (e.a === 'pickup' && e.c != null && openEl) fly(openEl, to, cardHTML(e.c), { s1: .42, dur: 300 });
+    else if (e.a === 'discard' && e.c != null && openEl) fly(to, openEl, '<div class="back"></div>', { flip: cardHTML(e.c), s0: .42, hide: openEl, dur: 340 });
   }
   var dealUntil = 0;
   function animateDeal() {
     var isReduced = false;
     try { isReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { isReduced = false; }
     if (reduced || isReduced) return;
-    var dealerEl = document.querySelector('.dealer-cell, .felt > .dealer'), sr = rectOf('.pile[data-a=stock] .stack');
+    var dealerEl = document.querySelector('.dealer-cell, .felt > .dealer'), sr = rectOf('.pile[data-a=stock] .stock-card.card-1') || rectOf('.pile[data-a=stock] .stack');
     if (!dealerEl || !sr) return;
     var dr = dealerEl.getBoundingClientRect(), origin = { left: dr.left + dr.width * .66, top: dr.top + dr.height * .74, width: 0, height: 0 };
     var si = S.order.indexOf(S.turn), seq = si < 0 ? S.order.slice() : S.order.slice(si).concat(S.order.slice(0, si)), n = seq.length;
@@ -1954,21 +1982,60 @@
   }
 
   /* ================= drag and drop ================= */
-  function ghostPos(ev) { if (drag && drag.ghost) drag.ghost.style.transform = 'translate(' + (ev.clientX - drag.ox) + 'px,' + (ev.clientY - drag.oy) + 'px) rotate(-3deg)'; }
+  function clearDropBar() {
+    if (dropBarEl) {
+      dropBarEl.remove();
+      dropBarEl = null;
+    }
+  }
+  function showDropBar(x, top, height) {
+    if (!dropBarEl) {
+      dropBarEl = document.createElement('div');
+      dropBarEl.className = 'drop-insert-bar';
+      document.body.appendChild(dropBarEl);
+    }
+    dropBarEl.style.left = Math.round(x - 2) + 'px';
+    dropBarEl.style.top = Math.round(top) + 'px';
+    dropBarEl.style.height = Math.round(Math.max(28, height)) + 'px';
+  }
+  function clearDragIndicators() {
+    clearDropBar();
+    document.body.classList.remove('is-dragging-card');
+    var allActive = document.querySelectorAll('.drop-target-active, .over');
+    Array.prototype.forEach.call(allActive, function (el) {
+      el.classList.remove('drop-target-active');
+      el.classList.remove('over');
+    });
+  }
+  function ghostPos(ev) {
+    if (drag && drag.ghost) {
+      drag.ghost.style.transform = 'translate(' + (ev.clientX - drag.ox) + 'px,' + (ev.clientY - drag.oy) + 'px) rotate(-2deg)';
+    }
+  }
   function startDrag(ev) {
     var ids = sel[drag.id] ? selIds() : [drag.id];
     ids = sortCards(ids);
     drag.ids = ids; drag.on = true; dragIds = {}; ids.forEach(function (i) { dragIds[i] = 1; });
-    var g = document.createElement('div'); g.className = 'dragghost'; g.innerHTML = ids.map(function (i) { return cardHTML(i); }).join('');
+    var r = drag.el.getBoundingClientRect();
+    drag.cardW = r.width || 60;
+    drag.cardH = r.height || 85;
+    drag.ox = (drag.cardW * Math.max(1, 1 + (ids.length - 1) * 0.48)) * 0.5;
+    drag.oy = ev.pointerType === 'touch' ? drag.cardH * 0.65 : drag.cardH * 0.55;
+    drag.origRect = r;
+
+    var g = document.createElement('div'); g.className = 'dragghost';
+    g.style.setProperty('--cw', Math.round(drag.cardW) + 'px');
+    g.style.setProperty('--ch', Math.round(drag.cardH) + 'px');
+    g.style.setProperty('--ghost-overlap', (-Math.round(drag.cardW * 0.52)) + 'px');
+    g.innerHTML = ids.map(function (i) { return cardHTML(i); }).join('');
     document.body.appendChild(g); drag.ghost = g;
-    var r = drag.el.getBoundingClientRect(); drag.ox = r.width / 2; drag.oy = r.height * .85; drag.origRect = r;
     ids.forEach(function (i) { var c = document.querySelector('#hand [data-card="' + i + '"]'); if (c) c.classList.add('ghosted'); });
     try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) { /* no haptics */ }
 
+    document.body.classList.add('is-dragging-card');
     var inGame = S && S.order.indexOf(me.uid) >= 0 && S.status[me.uid] === 'active';
     var mineTurn = inGame && S.phase === 'play' && S.turn === me.uid;
-    if (mineTurn && S.stage === 'discard') {
-      document.body.classList.add('is-dragging-card');
+    if (mineTurn && S.stage === 'discard' && ids.length === 1) {
       var openPile = document.querySelector('.table-center-row .pile.pile-discard, .pile[data-a=pickup]');
       if (openPile) openPile.classList.add('drop-target-active');
       var finishPile = document.querySelector('.table-center-row .pile.finish-pile, .finish-pile, [data-a=finish]');
@@ -1976,30 +2043,97 @@
     }
   }
 
+  function computeHandDropSlot(x, y, excludeIds) {
+    var handEl = document.getElementById('hand');
+    if (!handEl) return null;
+    var hr = handEl.getBoundingClientRect();
+    if (x < hr.left - 28 || x > hr.right + 28 || y < hr.top - 28 || y > hr.bottom + 24) return null;
+
+    var set = {};
+    (excludeIds || []).forEach(function (i) { set[i] = 1; });
+    var groups = Array.prototype.slice.call(handEl.querySelectorAll('.group'));
+
+    for (var i = 0; i < groups.length; i++) {
+      var gEl = groups[i];
+      var gr = gEl.getBoundingClientRect();
+      if (x >= gr.left - 6 && x <= gr.right + 6 && y >= gr.top - 24 && y <= gr.bottom + 24) {
+        var cards = Array.prototype.slice.call(gEl.querySelectorAll('[data-card]'));
+        var idx = 0;
+        var barX = gr.left;
+        var foundAfter = false;
+        cards.forEach(function (c) {
+          var cid = +c.dataset.card;
+          var cr = c.getBoundingClientRect();
+          if (set[cid]) return;
+          if (x >= cr.left + cr.width * 0.42) {
+            idx++;
+            barX = cr.right;
+            foundAfter = true;
+          } else if (!foundAfter && idx === 0) {
+            barX = cr.left;
+          }
+        });
+        if (!foundAfter && cards.length) {
+          var firstNonGhost = cards.find(function (c) { return !set[+c.dataset.card]; });
+          barX = firstNonGhost ? firstNonGhost.getBoundingClientRect().left : gr.left;
+        }
+        return { kind: 'group', el: gEl, gi: +gEl.dataset.g, idx: idx, barX: barX, barTop: gr.top, barH: gr.height };
+      }
+    }
+
+    // Between or outside groups -> create a new group at exact left-to-right position
+    var newGi = 0;
+    var bestBarX = hr.left + 8;
+    var refTop = groups[0] ? groups[0].getBoundingClientRect().top : hr.top + 16;
+    var refH = groups[0] ? groups[0].getBoundingClientRect().height : 64;
+    for (var k = 0; k < groups.length; k++) {
+      var kRect = groups[k].getBoundingClientRect();
+      if (x > kRect.left + kRect.width * 0.5) {
+        newGi++;
+        bestBarX = kRect.right + 6;
+      } else {
+        bestBarX = k === 0 ? Math.max(hr.left + 6, kRect.left - 6) : (groups[k - 1].getBoundingClientRect().right + kRect.left) * 0.5;
+        break;
+      }
+    }
+    if (newGi === groups.length && groups.length) {
+      bestBarX = groups[groups.length - 1].getBoundingClientRect().right + 6;
+    }
+    return { kind: 'hand', el: handEl, gi: newGi, barX: bestBarX, barTop: refTop, barH: refH };
+  }
+
+  function pointInRect(px, py, r, pad) {
+    return px >= r.left - pad && px <= r.right + pad && py >= r.top - pad && py <= r.bottom + pad;
+  }
+
   function getDropTarget(x, y) {
-    var pad = 24;
+    var pad = 28;
+    var gy = y + (drag && drag.cardH ? (drag.cardH * 0.5 - drag.oy) : 0);
     var openEl = document.querySelector('.table-center-row .pile.pile-discard, .pile[data-a=pickup]');
     if (openEl) {
       var r = openEl.getBoundingClientRect();
-      if (x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad) {
+      if (pointInRect(x, y, r, pad) || pointInRect(x, gy, r, pad)) {
         return { kind: 'discard', el: openEl };
       }
     }
     var finEl = document.querySelector('.table-center-row .pile.finish-pile, .finish-pile, [data-a=finish]');
     if (finEl) {
       var fr = finEl.getBoundingClientRect();
-      if (x >= fr.left - pad && x <= fr.right + pad && y >= fr.top - pad && y <= fr.bottom + pad) {
+      if (pointInRect(x, y, fr, pad) || pointInRect(x, gy, fr, pad)) {
         return { kind: 'finish', el: finEl };
       }
     }
+    var handSlot = computeHandDropSlot(x, y, drag ? drag.ids : []);
+    if (handSlot) return handSlot;
+
     var el = dropTarget(x, y);
     if (el) {
       if (el.closest('.pile.pile-discard, [data-a=pickup]')) return { kind: 'discard', el: openEl || el };
       if (el.closest('.finish-pile, [data-a=finish]')) return { kind: 'finish', el: finEl || el };
       var grp = el.closest('.group');
-      if (grp) return { kind: 'group', el: grp, rawEl: el };
+      if (grp) return { kind: 'group', el: grp, gi: +grp.dataset.g, idx: 0 };
       var inHand = el.closest('#hand');
-      if (inHand) return { kind: 'hand', el: inHand, rawEl: el };
+      if (inHand) return { kind: 'hand', el: inHand, gi: layout.length };
     }
     return null;
   }
@@ -2013,12 +2147,14 @@
 
   function animateCardToPile(cardId, startX, startY, targetEl, onComplete) {
     try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) {}
-    var tr = targetEl ? targetEl.getBoundingClientRect() : { left: window.innerWidth * 0.7, top: window.innerHeight * 0.4, width: 60, height: 90 };
+    var tr = targetEl ? targetEl.getBoundingClientRect() : { left: window.innerWidth * 0.7, top: window.innerHeight * 0.4, width: 60, height: 85 };
     var destX = tr.left + tr.width / 2;
     var destY = tr.top + tr.height / 2;
 
     var flyer = document.createElement('div');
     flyer.className = 'card-flying-discard';
+    flyer.style.setProperty('--cw', Math.round(tr.width) + 'px');
+    flyer.style.setProperty('--ch', Math.round(tr.height) + 'px');
     flyer.innerHTML = cardHTML(cardId);
     flyer.style.position = 'fixed';
     flyer.style.left = '0px';
@@ -2027,11 +2163,9 @@
     flyer.style.height = tr.height + 'px';
     flyer.style.zIndex = '9999';
     flyer.style.pointerEvents = 'none';
-    flyer.style.transform = 'translate(' + (startX - tr.width / 2) + 'px, ' + (startY - tr.height / 2) + 'px) scale(1.05) rotate(-3deg)';
-    flyer.style.transition = 'transform 0.16s cubic-bezier(0.2, 0.8, 0.25, 1), opacity 0.16s ease';
+    flyer.style.transform = 'translate(' + (startX - tr.width / 2) + 'px, ' + (startY - tr.height / 2) + 'px) scale(1.05) rotate(-2deg)';
+    flyer.style.transition = 'transform 0.15s cubic-bezier(0.2, 0.8, 0.25, 1)';
     document.body.appendChild(flyer);
-
-    try { playSound('discard'); } catch (e) {}
 
     requestAnimationFrame(function () {
       flyer.style.transform = 'translate(' + (destX - tr.width / 2) + 'px, ' + (destY - tr.height / 2) + 'px) scale(1.0) rotate(0deg)';
@@ -2040,7 +2174,7 @@
     setTimeout(function () {
       flyer.remove();
       if (onComplete) onComplete();
-    }, 170);
+    }, 160);
   }
 
   function slideCardBack(d, onComplete) {
@@ -2051,6 +2185,8 @@
 
       var flyer = document.createElement('div');
       flyer.className = 'card-sliding-back';
+      flyer.style.setProperty('--cw', Math.round(r.width) + 'px');
+      flyer.style.setProperty('--ch', Math.round(r.height) + 'px');
       flyer.innerHTML = cardHTML(d.id);
       flyer.style.position = 'fixed';
       flyer.style.left = '0px';
@@ -2059,8 +2195,8 @@
       flyer.style.height = r.height + 'px';
       flyer.style.zIndex = '9999';
       flyer.style.pointerEvents = 'none';
-      flyer.style.transform = 'translate(' + (fromX - r.width / 2) + 'px, ' + (fromY - r.height / 2) + 'px) scale(1.05)';
-      flyer.style.transition = 'transform 0.18s cubic-bezier(0.2, 0.8, 0.3, 1), opacity 0.18s ease';
+      flyer.style.transform = 'translate(' + (fromX - r.width / 2) + 'px, ' + (fromY - r.height / 2) + 'px) scale(1.04)';
+      flyer.style.transition = 'transform 0.16s cubic-bezier(0.2, 0.8, 0.3, 1)';
       document.body.appendChild(flyer);
 
       requestAnimationFrame(function () {
@@ -2069,10 +2205,11 @@
 
       setTimeout(function () {
         flyer.remove();
-        if (d.el) d.el.classList.remove('ghosted');
+        var ghosts = document.querySelectorAll('#hand .card.ghosted');
+        Array.prototype.forEach.call(ghosts, function (c) { c.classList.remove('ghosted'); });
         renderRoom();
         if (onComplete) onComplete();
-      }, 190);
+      }, 170);
     } else {
       renderRoom();
       if (onComplete) onComplete();
@@ -2084,19 +2221,16 @@
     var d = drag; drag = null;
     if (!d.on) return;
 
-    document.body.classList.remove('is-dragging-card');
-    var allActive = document.querySelectorAll('.drop-target-active, .over');
-    Array.prototype.forEach.call(allActive, function (el) {
-      el.classList.remove('drop-target-active');
-      el.classList.remove('over');
-    });
+    clearDragIndicators();
 
     if (d.ghost) d.ghost.remove();
     dragIds = null;
 
     var inGame = S && S.order.indexOf(me.uid) >= 0 && S.status[me.uid] === 'active';
     var mineTurn = inGame && S.phase === 'play' && S.turn === me.uid;
-    var dt = cancel ? null : getDropTarget(ev.clientX, ev.clientY);
+    var dropX = (ev && ev.clientX != null) ? ev.clientX : d.lastX;
+    var dropY = (ev && ev.clientY != null) ? ev.clientY : d.lastY;
+    var dt = cancel ? null : getDropTarget(dropX, dropY);
 
     // 1. Drop on Open Discard Pile
     if (dt && dt.kind === 'discard') {
@@ -2111,6 +2245,12 @@
         return;
       }
       if (S.stage !== 'discard') {
+        toast('Draw a card first');
+        slideCardBack(d);
+        return;
+      }
+      if (d.ids && d.ids.length > 1) {
+        toast('Select 1 card to discard');
         slideCardBack(d);
         return;
       }
@@ -2125,8 +2265,8 @@
         return;
       }
       sel = {};
-      animateCardToPile(cardToDiscard, ev.clientX, ev.clientY, dt.el, function () {
-        act({ type: 'discard', card: cardToDiscard });
+      animateCardToPile(cardToDiscard, dropX, dropY, dt.el, function () {
+        act({ type: 'discard', card: cardToDiscard }, { skipFly: true });
       });
       return;
     }
@@ -2148,55 +2288,65 @@
         slideCardBack(d);
         return;
       }
+      if (d.ids && d.ids.length > 1) {
+        toast('Select 1 card to finish');
+        slideCardBack(d);
+        return;
+      }
       var finishCard = (d.id != null) ? d.id : (d.ids ? d.ids[0] : null);
       handleFinishWithCard(finishCard);
       return;
     }
 
-    // 3. Drop on Hand (Reorder)
-    var grp = (dt && dt.kind === 'group') ? dt.el : null;
-    var inHand = (dt && (dt.kind === 'group' || dt.kind === 'hand')) ? dt.el : null;
-    if (!grp && !inHand) {
+    // 3. Drop on Hand (Reorder into exact previewed slot)
+    if (!dt || (dt.kind !== 'group' && dt.kind !== 'hand')) {
       slideCardBack(d);
       return;
     }
 
-    var target = null, idx = 0;
     var set = {};
     d.ids.forEach(function (i) { set[i] = 1; });
-    if (grp) {
-      target = layout[+grp.dataset.g];
-      Array.prototype.forEach.call(grp.querySelectorAll('[data-card]'), function (c) {
-        if (set[+c.dataset.card]) return;
-        var r = c.getBoundingClientRect(); if (r.left + r.width * .3 < ev.clientX) idx++;
-      });
+
+    if (dt.kind === 'group') {
+      var target = layout[dt.gi];
+      var idx = dt.idx != null ? dt.idx : 0;
+      layout.forEach(function (g) { for (var i = g.length - 1; i >= 0; i--) if (set[g[i]]) g.splice(i, 1); });
+      if (target) {
+        Array.prototype.splice.apply(target, [Math.min(idx, target.length), 0].concat(d.ids));
+      } else {
+        layout.push(d.ids.slice());
+      }
+    } else {
+      var rawGi = dt.gi != null ? dt.gi : layout.length;
+      // Compute left group offset after stripping dragged cards
+      var groupsBefore = 0;
+      for (var bi = 0; bi < Math.min(rawGi, layout.length); bi++) {
+        if (layout[bi].some(function (id) { return !set[id]; })) groupsBefore++;
+      }
+      layout.forEach(function (g) { for (var i = g.length - 1; i >= 0; i--) if (set[g[i]]) g.splice(i, 1); });
+      var left = layout.filter(function (g) { return g.length; });
+      left.splice(Math.min(groupsBefore, left.length), 0, d.ids.slice());
+      layout = left;
     }
-    var gi = layout.length;
-    if (!grp) {
-      var gs = document.querySelectorAll('#hand .group'); gi = 0;
-      Array.prototype.forEach.call(gs, function (g) { var r = g.getBoundingClientRect(); if (r.left + r.width / 2 < ev.clientX) gi++; });
-    }
-    layout.forEach(function (g) { for (var i = g.length - 1; i >= 0; i--) if (set[g[i]]) g.splice(i, 1); });
-    if (target) Array.prototype.splice.apply(target, [idx, 0].concat(d.ids));
-    else { var left = layout.filter(function (g) { return g.length; }); left.splice(Math.min(gi, left.length), 0, d.ids.slice()); layout = left; }
+
     layout = layout.filter(function (g) { return g.length; });
     sel = {}; saveLayout(); renderRoom();
   }
 
   document.addEventListener('pointerdown', function (ev) {
     if (ev.button > 0) return;
+    if (activePointer && ev.pointerId !== activePointer.id) return;
     pointerIsDown = true;
     activePointer = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, moved: false };
     if (!S || S.phase !== 'play') return;
     var c = ev.target.closest('#hand [data-card]');
-    if (c) drag = { id: +c.dataset.card, x: ev.clientX, y: ev.clientY, on: false, el: c };
+    if (c) drag = { id: +c.dataset.card, x: ev.clientX, y: ev.clientY, lastX: ev.clientX, lastY: ev.clientY, on: false, el: c };
   });
 
   document.addEventListener('pointermove', function (ev) {
-    if (activePointer && ev.pointerId === activePointer.id) {
-      if (Math.hypot(ev.clientX - activePointer.x, ev.clientY - activePointer.y) >= 10) {
-        activePointer.moved = true;
-      }
+    if (!activePointer || ev.pointerId !== activePointer.id) return;
+    if (Math.hypot(ev.clientX - activePointer.x, ev.clientY - activePointer.y) >= 10) {
+      activePointer.moved = true;
     }
     if (!drag) return;
     if (!drag.on) {
@@ -2209,7 +2359,7 @@
 
     var inGame = S && S.order.indexOf(me.uid) >= 0 && S.status[me.uid] === 'active';
     var mineTurn = inGame && S.phase === 'play' && S.turn === me.uid;
-    var canDropToPiles = mineTurn && S.stage === 'discard';
+    var canDropToPiles = mineTurn && S.stage === 'discard' && (!drag.ids || drag.ids.length === 1);
 
     var dt = getDropTarget(ev.clientX, ev.clientY);
 
@@ -2218,10 +2368,12 @@
     var prevOpen = document.querySelector('.pile-discard.over');
 
     if (dt && dt.kind === 'discard' && canDropToPiles) {
+      clearDropBar();
       if (prevGrp) prevGrp.classList.remove('over');
       if (prevFin) prevFin.classList.remove('over');
       if (dt.el) dt.el.classList.add('over');
     } else if (dt && dt.kind === 'finish' && canDropToPiles) {
+      clearDropBar();
       if (prevGrp) prevGrp.classList.remove('over');
       if (prevOpen) prevOpen.classList.remove('over');
       if (dt.el) dt.el.classList.add('over');
@@ -2230,14 +2382,28 @@
       if (prevFin) prevFin.classList.remove('over');
       if (prevGrp && prevGrp !== dt.el) prevGrp.classList.remove('over');
       dt.el.classList.add('over');
+      if (dt.barX != null) showDropBar(dt.barX, dt.barTop, dt.barH);
+      else clearDropBar();
+    } else if (dt && dt.kind === 'hand') {
+      if (prevGrp) prevGrp.classList.remove('over');
+      if (prevFin) prevFin.classList.remove('over');
+      if (prevOpen) prevOpen.classList.remove('over');
+      if (dt.barX != null) showDropBar(dt.barX, dt.barTop, dt.barH);
+      else clearDropBar();
     } else {
+      clearDropBar();
       if (prevGrp) prevGrp.classList.remove('over');
       if (prevFin) prevFin.classList.remove('over');
       if (prevOpen) prevOpen.classList.remove('over');
     }
   });
 
+  document.addEventListener('touchmove', function (ev) {
+    if (drag && drag.on && ev.cancelable) ev.preventDefault();
+  }, { passive: false });
+
   document.addEventListener('pointerup', function (ev) {
+    if (activePointer && ev.pointerId !== activePointer.id) return;
     var wasDragging = drag && drag.on;
     if (wasDragging) {
       didRealDrag = true;
@@ -2263,9 +2429,11 @@
   });
 
   document.addEventListener('pointercancel', function (ev) {
+    if (activePointer && ev.pointerId !== activePointer.id) return;
     if (drag && drag.on) {
       endDrag(ev, true);
     } else {
+      clearDragIndicators();
       drag = null;
     }
     activePointer = null;
@@ -2276,6 +2444,13 @@
         renderRoom();
       });
     }
+  });
+
+  window.addEventListener('blur', function () {
+    if (drag && drag.on) endDrag(null, true);
+    else { clearDragIndicators(); drag = null; }
+    activePointer = null;
+    pointerIsDown = false;
   });
 
   /* ================= targeted updates & event routing ================= */
@@ -2311,6 +2486,9 @@
     if (actionEl) {
       var a = actionEl.dataset.a;
       if (actionEl.classList.contains('modal') && rawTarget !== actionEl) return;
+      if ((actionEl.disabled || actionEl.hasAttribute('disabled')) && a !== 'drop' && a !== 'declare' && a !== 'discard') {
+        return;
+      }
       executeAction(a, actionEl, ev);
       return;
     }

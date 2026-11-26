@@ -276,15 +276,16 @@
         '</div>';
     }
 
-    var idx = '<b>' + CONFIG.ranks[rank] + '</b><svg class="ci" viewBox="0 0 24 24"><use href="#rk-s' + suit + '"/></svg>';
+    var wildPip = o.wild ? '<span class="wild-pip" aria-hidden="true">★</span>' : '';
+    var idx = '<b>' + CONFIG.ranks[rank] + '</b><svg class="ci" viewBox="0 0 24 24"><use href="#rk-s' + suit + '"/></svg>' + wildPip;
     if (isCourt) {
       var courtSrc = rank === 11 ? 'card-jack.webp' : (rank === 12 ? 'card-queen.webp' : 'card-king.webp');
-      return '<div class="' + cls + '" data-card="' + id + '" role="img" aria-label="' + label + '">' +
+      return '<div class="' + cls + '" data-card="' + id + '" role="img" aria-label="' + label + (o.wild ? ' (Wild Joker)' : '') + '">' +
         '<span class="tl">' + idx + '</span>' +
         '<img class="court-img" src="' + courtSrc + '" alt="" aria-hidden="true" draggable="false">' +
         '</div>';
     }
-    return '<div class="' + cls + '" data-card="' + id + '" role="img" aria-label="' + label + '">' +
+    return '<div class="' + cls + '" data-card="' + id + '" role="img" aria-label="' + label + (o.wild ? ' (Wild Joker)' : '') + '">' +
       '<span class="tl">' + idx + '</span>' +
       '<svg class="art" viewBox="0 0 100 142" preserveAspectRatio="xMidYMid meet">' +
       CardFront(info) +
