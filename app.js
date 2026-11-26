@@ -758,7 +758,13 @@
     else extra.forEach(function (id) { layout.push([id]); });
     Object.keys(sel).forEach(function (id) { if (!have[id]) delete sel[id]; });
   }
-  function saveLayout() { lsSet('rr-lay-' + layoutKey, JSON.stringify(layout)); }
+  function saveLayout() {
+    var key = (code && S && me && me.uid) ? (code + ':' + S.round + ':' + me.uid) : layoutKey;
+    if (key) {
+      layoutKey = key;
+      lsSet('rr-lay-' + key, JSON.stringify(layout));
+    }
+  }
   function selIds() { return Object.keys(sel).map(Number); }
 
   function groupSelected() {
@@ -1889,43 +1895,209 @@
     drag.ids = ids; drag.on = true; dragIds = {}; ids.forEach(function (i) { dragIds[i] = 1; });
     var g = document.createElement('div'); g.className = 'dragghost'; g.innerHTML = ids.map(function (i) { return cardHTML(i); }).join('');
     document.body.appendChild(g); drag.ghost = g;
-    var r = drag.el.getBoundingClientRect(); drag.ox = r.width / 2; drag.oy = r.height * .7;
+    var r = drag.el.getBoundingClientRect(); drag.ox = r.width / 2; drag.oy = r.height * .85; drag.origRect = r;
     ids.forEach(function (i) { var c = document.querySelector('#hand [data-card="' + i + '"]'); if (c) c.classList.add('ghosted'); });
     try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) { /* no haptics */ }
+
+    var inGame = S && S.order.indexOf(me.uid) >= 0 && S.status[me.uid] === 'active';
+    var mineTurn = inGame && S.phase === 'play' && S.turn === me.uid;
+    if (mineTurn && S.stage === 'discard') {
+      document.body.classList.add('is-dragging-card');
+      var openPile = document.querySelector('.table-center-row .pile.pile-discard, .pile[data-a=pickup]');
+      if (openPile) openPile.classList.add('drop-target-active');
+      var finishPile = document.querySelector('.table-center-row .pile.finish-pile, .finish-pile, [data-a=finish]');
+      if (finishPile) finishPile.classList.add('drop-target-active');
+    }
   }
+
+  function getDropTarget(x, y) {
+    var pad = 24;
+    var openEl = document.querySelector('.table-center-row .pile.pile-discard, .pile[data-a=pickup]');
+    if (openEl) {
+      var r = openEl.getBoundingClientRect();
+      if (x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad) {
+        return { kind: 'discard', el: openEl };
+      }
+    }
+    var finEl = document.querySelector('.table-center-row .pile.finish-pile, .finish-pile, [data-a=finish]');
+    if (finEl) {
+      var fr = finEl.getBoundingClientRect();
+      if (x >= fr.left - pad && x <= fr.right + pad && y >= fr.top - pad && y <= fr.bottom + pad) {
+        return { kind: 'finish', el: finEl };
+      }
+    }
+    var el = dropTarget(x, y);
+    if (el) {
+      if (el.closest('.pile.pile-discard, [data-a=pickup]')) return { kind: 'discard', el: openEl || el };
+      if (el.closest('.finish-pile, [data-a=finish]')) return { kind: 'finish', el: finEl || el };
+      var grp = el.closest('.group');
+      if (grp) return { kind: 'group', el: grp, rawEl: el };
+      var inHand = el.closest('#hand');
+      if (inHand) return { kind: 'hand', el: inHand, rawEl: el };
+    }
+    return null;
+  }
+
   function dropTarget(x, y) {
     if (drag && drag.ghost) drag.ghost.style.display = 'none';
     var el = document.elementFromPoint(x, y);
     if (drag && drag.ghost) drag.ghost.style.display = '';
     return el;
   }
+
+  function animateCardToPile(cardId, startX, startY, targetEl, onComplete) {
+    try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) {}
+    var tr = targetEl ? targetEl.getBoundingClientRect() : { left: window.innerWidth * 0.7, top: window.innerHeight * 0.4, width: 60, height: 90 };
+    var destX = tr.left + tr.width / 2;
+    var destY = tr.top + tr.height / 2;
+
+    var flyer = document.createElement('div');
+    flyer.className = 'card-flying-discard';
+    flyer.innerHTML = cardHTML(cardId);
+    flyer.style.position = 'fixed';
+    flyer.style.left = '0px';
+    flyer.style.top = '0px';
+    flyer.style.width = tr.width + 'px';
+    flyer.style.height = tr.height + 'px';
+    flyer.style.zIndex = '9999';
+    flyer.style.pointerEvents = 'none';
+    flyer.style.transform = 'translate(' + (startX - tr.width / 2) + 'px, ' + (startY - tr.height / 2) + 'px) scale(1.05) rotate(-3deg)';
+    flyer.style.transition = 'transform 0.16s cubic-bezier(0.2, 0.8, 0.25, 1), opacity 0.16s ease';
+    document.body.appendChild(flyer);
+
+    try { playSound('discard'); } catch (e) {}
+
+    requestAnimationFrame(function () {
+      flyer.style.transform = 'translate(' + (destX - tr.width / 2) + 'px, ' + (destY - tr.height / 2) + 'px) scale(1.0) rotate(0deg)';
+    });
+
+    setTimeout(function () {
+      flyer.remove();
+      if (onComplete) onComplete();
+    }, 170);
+  }
+
+  function slideCardBack(d, onComplete) {
+    if (d && (d.origRect || d.el)) {
+      var r = d.origRect || d.el.getBoundingClientRect();
+      var fromX = (d.lastX != null ? d.lastX : d.x) || (r.left + r.width / 2);
+      var fromY = (d.lastY != null ? d.lastY : d.y) || (r.top + r.height / 2);
+
+      var flyer = document.createElement('div');
+      flyer.className = 'card-sliding-back';
+      flyer.innerHTML = cardHTML(d.id);
+      flyer.style.position = 'fixed';
+      flyer.style.left = '0px';
+      flyer.style.top = '0px';
+      flyer.style.width = r.width + 'px';
+      flyer.style.height = r.height + 'px';
+      flyer.style.zIndex = '9999';
+      flyer.style.pointerEvents = 'none';
+      flyer.style.transform = 'translate(' + (fromX - r.width / 2) + 'px, ' + (fromY - r.height / 2) + 'px) scale(1.05)';
+      flyer.style.transition = 'transform 0.18s cubic-bezier(0.2, 0.8, 0.3, 1), opacity 0.18s ease';
+      document.body.appendChild(flyer);
+
+      requestAnimationFrame(function () {
+        flyer.style.transform = 'translate(' + r.left + 'px, ' + r.top + 'px) scale(1.0)';
+      });
+
+      setTimeout(function () {
+        flyer.remove();
+        if (d.el) d.el.classList.remove('ghosted');
+        renderRoom();
+        if (onComplete) onComplete();
+      }, 190);
+    } else {
+      renderRoom();
+      if (onComplete) onComplete();
+    }
+  }
+
   function endDrag(ev, cancel) {
     if (!drag) return;
     var d = drag; drag = null;
     if (!d.on) return;
-    var over = document.querySelector('.group.over'); if (over) over.classList.remove('over');
-    var overFin = document.querySelector('.finish-pile.over'); if (overFin) overFin.classList.remove('over');
+
+    document.body.classList.remove('is-dragging-card');
+    var allActive = document.querySelectorAll('.drop-target-active, .over');
+    Array.prototype.forEach.call(allActive, function (el) {
+      el.classList.remove('drop-target-active');
+      el.classList.remove('over');
+    });
+
     if (d.ghost) d.ghost.remove();
     dragIds = null;
-    var el = cancel ? null : dropTarget(ev.clientX, ev.clientY), set = {};
-    d.ids.forEach(function (i) { set[i] = 1; });
 
     var inGame = S && S.order.indexOf(me.uid) >= 0 && S.status[me.uid] === 'active';
     var mineTurn = inGame && S.phase === 'play' && S.turn === me.uid;
-    var finishTarget = el && el.closest('.finish-pile, [data-a=finish]');
-    if (finishTarget && mineTurn && S.stage === 'discard') {
-      handleFinishWithCard(d.ids[0]);
-      return;
-    }
-    var openTarget = el && el.closest('.pile[data-a=pickup]');
-    if (openTarget && mineTurn && S.stage === 'discard') {
-      act({ type: 'discard', card: d.ids[0] });
+    var dt = cancel ? null : getDropTarget(ev.clientX, ev.clientY);
+
+    // 1. Drop on Open Discard Pile
+    if (dt && dt.kind === 'discard') {
+      if (Date.now() < dealUntil) {
+        toast('Cards are being dealt');
+        slideCardBack(d);
+        return;
+      }
+      if (!mineTurn || !S || S.turn !== me.uid) {
+        toast('Wait for your turn');
+        slideCardBack(d);
+        return;
+      }
+      if (S.stage !== 'discard') {
+        slideCardBack(d);
+        return;
+      }
+      var cardToDiscard = (d.id != null) ? d.id : (d.ids ? d.ids[0] : null);
+      if (cardToDiscard == null) {
+        slideCardBack(d);
+        return;
+      }
+      if (S.pickup === cardToDiscard) {
+        toast('You just picked this card up, choose another');
+        slideCardBack(d);
+        return;
+      }
+      sel = {};
+      animateCardToPile(cardToDiscard, ev.clientX, ev.clientY, dt.el, function () {
+        act({ type: 'discard', card: cardToDiscard });
+      });
       return;
     }
 
-    var grp = el && el.closest('.group'), inHand = el && el.closest('#hand');
-    if (!grp && !inHand) { renderRoom(); return; }
+    // 2. Drop on Finish Pile
+    if (dt && dt.kind === 'finish') {
+      if (Date.now() < dealUntil) {
+        toast('Cards are being dealt');
+        slideCardBack(d);
+        return;
+      }
+      if (!mineTurn || !S || S.turn !== me.uid) {
+        toast('Wait for your turn');
+        slideCardBack(d);
+        return;
+      }
+      if (S.stage !== 'discard') {
+        toast('Draw a card before finishing');
+        slideCardBack(d);
+        return;
+      }
+      var finishCard = (d.id != null) ? d.id : (d.ids ? d.ids[0] : null);
+      handleFinishWithCard(finishCard);
+      return;
+    }
+
+    // 3. Drop on Hand (Reorder)
+    var grp = (dt && dt.kind === 'group') ? dt.el : null;
+    var inHand = (dt && (dt.kind === 'group' || dt.kind === 'hand')) ? dt.el : null;
+    if (!grp && !inHand) {
+      slideCardBack(d);
+      return;
+    }
+
     var target = null, idx = 0;
+    var set = {};
+    d.ids.forEach(function (i) { set[i] = 1; });
     if (grp) {
       target = layout[+grp.dataset.g];
       Array.prototype.forEach.call(grp.querySelectorAll('[data-card]'), function (c) {
@@ -1966,12 +2138,37 @@
       startDrag(ev);
     }
     ghostPos(ev);
-    var el = dropTarget(ev.clientX, ev.clientY), grp = el && el.closest('.group');
-    var finishEl = el && el.closest('.finish-pile, [data-a=finish]');
-    var prev = document.querySelector('.group.over'); if (prev && prev !== grp) prev.classList.remove('over');
-    var prevFinish = document.querySelector('.finish-pile.over'); if (prevFinish && prevFinish !== finishEl) prevFinish.classList.remove('over');
-    if (grp) grp.classList.add('over');
-    if (finishEl) finishEl.classList.add('over');
+    drag.lastX = ev.clientX;
+    drag.lastY = ev.clientY;
+
+    var inGame = S && S.order.indexOf(me.uid) >= 0 && S.status[me.uid] === 'active';
+    var mineTurn = inGame && S.phase === 'play' && S.turn === me.uid;
+    var canDropToPiles = mineTurn && S.stage === 'discard';
+
+    var dt = getDropTarget(ev.clientX, ev.clientY);
+
+    var prevGrp = document.querySelector('.group.over');
+    var prevFin = document.querySelector('.finish-pile.over');
+    var prevOpen = document.querySelector('.pile-discard.over');
+
+    if (dt && dt.kind === 'discard' && canDropToPiles) {
+      if (prevGrp) prevGrp.classList.remove('over');
+      if (prevFin) prevFin.classList.remove('over');
+      if (dt.el) dt.el.classList.add('over');
+    } else if (dt && dt.kind === 'finish' && canDropToPiles) {
+      if (prevGrp) prevGrp.classList.remove('over');
+      if (prevOpen) prevOpen.classList.remove('over');
+      if (dt.el) dt.el.classList.add('over');
+    } else if (dt && dt.kind === 'group') {
+      if (prevOpen) prevOpen.classList.remove('over');
+      if (prevFin) prevFin.classList.remove('over');
+      if (prevGrp && prevGrp !== dt.el) prevGrp.classList.remove('over');
+      dt.el.classList.add('over');
+    } else {
+      if (prevGrp) prevGrp.classList.remove('over');
+      if (prevFin) prevFin.classList.remove('over');
+      if (prevOpen) prevOpen.classList.remove('over');
+    }
   });
 
   document.addEventListener('pointerup', function (ev) {
@@ -2262,6 +2459,8 @@
     set dealUntil(v) { dealUntil = v; },
     get confirmWrongDeclareCard() { return confirmWrongDeclareCard; },
     set confirmWrongDeclareCard(v) { confirmWrongDeclareCard = v; },
+    get layout() { return layout; },
+    set layout(v) { layout = v; },
     act: act,
     toast: toast,
     renderRoom: renderRoom,

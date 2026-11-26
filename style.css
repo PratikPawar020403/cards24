@@ -3751,3 +3751,84 @@ body[data-view="table"] .shell.table-screen-shell {
   }
   .pile-lbl { font-size: 9px; margin-top: 2px; }
 }
+
+/* ================= Drag-to-Discard & Drop Targets ================= */
+.dragghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 10000;
+  display: flex;
+  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 16px rgba(245, 212, 136, 0.6));
+  cursor: grabbing;
+  will-change: transform;
+}
+.dragghost .card {
+  --cw: clamp(48px, min(6.5vw, 13vh), 78px);
+  --ch: calc(var(--cw) * 1.5);
+  width: var(--cw);
+  height: var(--ch);
+}
+
+.card.ghosted {
+  opacity: 0 !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: 0 !important;
+  margin-right: 0 !important;
+  padding: 0 !important;
+  border-width: 0 !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+  transition: width 0.15s ease, margin-right 0.15s ease, opacity 0.15s ease;
+}
+
+body.is-dragging-card {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  touch-action: none !important;
+  cursor: grabbing !important;
+}
+body.is-dragging-card #hand,
+body.is-dragging-card .hand-container {
+  touch-action: none !important;
+  overscroll-behavior: none !important;
+}
+
+/* Open Discard Pile & Finish Pile drop target glow & scaling */
+.table-center-row .pile.pile-discard.drop-target-active {
+  filter: drop-shadow(0 0 16px rgba(245, 166, 35, 0.75)) drop-shadow(0 0 4px rgba(255, 255, 255, 0.5));
+  transform: scale(1.05);
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.25, 1), filter 0.18s ease;
+}
+.table-center-row .pile.pile-discard.over,
+.table-center-row .pile.pile-discard.drop-target-active.over {
+  filter: drop-shadow(0 0 24px rgba(245, 212, 136, 0.95)) drop-shadow(0 0 8px #ffffff);
+  transform: scale(1.12);
+}
+
+.table-center-row .pile.finish-pile.drop-target-active .show-here-slot {
+  border-color: #5fe39b;
+  box-shadow: 0 0 18px rgba(95, 227, 155, 0.7);
+  transform: scale(1.05);
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.25, 1), box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.table-center-row .pile.finish-pile.over .show-here-slot,
+.table-center-row .pile.finish-pile.drop-target-active.over .show-here-slot {
+  border-color: #2ecc71;
+  box-shadow: 0 0 28px rgba(46, 204, 113, 0.95), inset 0 0 14px rgba(46, 204, 113, 0.45);
+  transform: scale(1.12);
+}
+
+.card-flying-discard,
+.card-sliding-back {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 10000;
+  will-change: transform, opacity;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65), 0 0 16px rgba(245, 212, 136, 0.5);
+  border-radius: 6px;
+}

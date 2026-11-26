@@ -91,7 +91,7 @@ async function touchTap(page, selector, desc) {
     }
 
     // Wait for card flight animation into hand to complete
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(700);
 
     // 2. Touch Tap Hand Card Selection
     let selCardId = null;
