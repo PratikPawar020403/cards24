@@ -101,7 +101,12 @@ function handleClientMessage(client, text) {
 
 /* ================= HTTP server ================= */
 const server = http.createServer((req, res) => {
-  let reqPath = decodeURI(req.url.split('?')[0]);
+  let reqPath = decodeURI((req.url || '/').split('?')[0]);
+  if (reqPath === '/healthz') {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('ok');
+    return;
+  }
   if (reqPath === '/' || reqPath === '') {
     reqPath = '/Rummy.html';
   }
@@ -129,6 +134,10 @@ const server = http.createServer((req, res) => {
       'Access-Control-Allow-Origin': '*'
     });
 
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
     fs.createReadStream(filePath).pipe(res);
   });
 });
@@ -273,19 +282,35 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 /* ================= listen on PORT ================= */
-const targetPort = process.env.PORT ? parseInt(process.env.PORT, 10) : null;
+const envPort = parseInt(process.env.PORT || '', 10);
+const targetPort = (Number.isFinite(envPort) && envPort > 0) ? envPort : (process.env.RENDER ? 10000 : null);
 let portIdx = 0;
+let ipv4Fallback = false;
+
+console.log(`[boot] Starting Rummy Room server (node=${process.version}, PORT=${process.env.PORT || 'unset'})`);
 
 function tryListen() {
   const port = targetPort || PORTS[portIdx];
-  server.listen(port, '0.0.0.0', () => {
-    console.log(`Rummy Room Server listening on port ${port}`);
+  const onListening = () => {
+    const addr = server.address();
+    const hostInfo = addr && typeof addr === 'object' ? `${addr.address}:${addr.port}` : String(port);
+    console.log(`Rummy Room Server listening on ${hostInfo}`);
     console.log(`URL: http://localhost:${port}/`);
     console.log(`WebSocket: ws://localhost:${port}/ws`);
-  });
+  };
+  if (ipv4Fallback) {
+    server.listen(port, '0.0.0.0', onListening);
+  } else {
+    server.listen(port, onListening);
+  }
 }
 
 server.on('error', (err) => {
+  if (!ipv4Fallback && (err.code === 'EAFNOSUPPORT' || err.code === 'EADDRNOTAVAIL' || err.code === 'EINVAL')) {
+    ipv4Fallback = true;
+    tryListen();
+    return;
+  }
   if (err.code === 'EADDRINUSE' && !targetPort) {
     portIdx++;
     if (portIdx < PORTS.length) {

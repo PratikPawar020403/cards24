@@ -1,6 +1,7 @@
 {
   "name": "rummy-room",
   "version": "1.0.0",
+  "license": "MIT",
   "description": "Thirteen-card Indian rummy for 2 to 6 players with live multiplayer",
   "main": "server.js",
   "scripts": {
