@@ -383,7 +383,97 @@
     return typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
   }
   function isStandalonePWA() {
-    return !!(window.navigator && window.navigator.standalone) || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    if (window.navigator && window.navigator.standalone === true) return true;
+    try {
+      if (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches)) return true;
+    } catch (e) {}
+    return false;
+  }
+  function getIOSBrowser() {
+    if (isStandalonePWA()) return 'standalone';
+    var ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+    if (/CriOS/i.test(ua)) return 'chrome';
+    if (/FxiOS/i.test(ua)) return 'firefox';
+    if (/EdgiOS/i.test(ua)) return 'edge';
+    if (/FBAN|FBAV|Instagram|WhatsApp|Line|MicroMessenger|musical_ly|BytedanceWebview|Snapchat/i.test(ua)) return 'inapp';
+    if (isIOS() && !/Safari/i.test(ua)) return 'inapp';
+    return 'safari';
+  }
+  function extractRoomCode(raw) {
+    var s = String(raw || '').trim();
+    if (!s) return '';
+    var m = s.match(/#r-([A-Za-z0-9]{4,6})/i) || s.match(/(?:^|[\/?&=])([A-Za-z0-9]{4,6})\/?$/);
+    if (m && (s.length > 6 || /[#\/:?=&]/.test(s))) return m[1].toUpperCase();
+    return s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  }
+  function maybeAutoOpenIOSGuide() {
+    if (isIOS() && !isStandalonePWA() && !iosFsGuideShown && lsGet('rr-ios-install-seen') !== '1') {
+      iosFsGuideShown = true;
+      lsSet('rr-ios-install-seen', '1');
+      iosFsGuideOpen = true;
+    }
+  }
+  function iosInstallSheetHTML() {
+    if (!iosFsGuideOpen) return '';
+    var browser = getIOSBrowser();
+    var title = 'Play Full Screen on iPhone';
+    var intro = 'Install Cards24 to your Home Screen to play edge-to-edge without browser bars.';
+    var stepsHTML = '';
+    if (browser === 'inapp') {
+      intro = 'In-app browsers (WhatsApp, Instagram, etc.) cannot install full-screen apps directly.';
+      stepsHTML =
+        '<li>Tap the <b>Open in Safari</b> (or Chrome) icon in the corner toolbar.</li>' +
+        '<li>Once open in Safari/Chrome, tap <b>Share</b> &rarr; <b>Add to Home Screen</b>.</li>' +
+        '<li>Open <b>Cards24</b> from the new Home Screen icon before joining a table.</li>';
+    } else if (browser === 'chrome' || browser === 'edge') {
+      stepsHTML =
+        '<li>Tap the <b>Share</b> button in ' + (browser === 'chrome' ? 'Chrome’s address bar' : 'Edge’s toolbar') + '.</li>' +
+        '<li>Scroll down and tap <b>Add to Home Screen</b> &rarr; <b>Add</b>.</li>' +
+        '<li>Open <b>Cards24</b> from the Home Screen icon, then paste your room code.</li>';
+    } else if (browser === 'firefox') {
+      stepsHTML =
+        '<li>Tap Firefox’s menu / <b>Share</b> button &rarr; <b>Add to Home Screen</b> (or open in <b>Safari</b> first).</li>' +
+        '<li>Open <b>Cards24</b> from your Home Screen icon for true full-screen play.</li>';
+    } else {
+      stepsHTML =
+        '<li>Tap Safari’s <b>Share</b> button (square with arrow pointing up).</li>' +
+        '<li>Scroll down and tap <b>Add to Home Screen</b> &rarr; <b>Add</b>.</li>' +
+        '<li>Open <b>Cards24</b> from your Home Screen icon before joining a game.</li>';
+    }
+
+    var shareSvg =
+      '<div class="ios-share-diagram" aria-hidden="true">' +
+        '<div class="ios-keycap">' +
+          '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="M12 3v12"/><polyline points="7 8 12 3 17 8"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>' +
+          '</svg>' +
+          '<span>Share</span>' +
+        '</div>' +
+        '<span class="ios-diagram-arrow">&rarr;</span>' +
+        '<div class="ios-keycap add">' +
+          '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+            '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/>' +
+          '</svg>' +
+          '<span>Add to Home Screen</span>' +
+        '</div>' +
+      '</div>';
+
+    return '<div class="ios-sheet-backdrop" data-a="closeiosfs">' +
+      '<div class="ios-install-sheet" role="dialog" aria-modal="false" aria-label="Install Cards24 on iPhone" data-a="noop">' +
+        '<div class="ios-sheet-handle"></div>' +
+        '<div class="ios-sheet-head">' +
+          '<h3>' + esc(title) + '</h3>' +
+          '<button class="btn icon-btn small ghost" data-a="closeiosfs" aria-label="Close">✕</button>' +
+        '</div>' +
+        '<p class="ios-sheet-intro">' + esc(intro) + '</p>' +
+        shareSvg +
+        '<ol class="ios-sheet-steps">' + stepsHTML + '</ol>' +
+        '<div class="ios-seat-note"><b>Important:</b> Your Home Screen app keeps a separate seat from Safari/Chrome. Install first before joining, or copy your friend’s room code and enter it inside the installed app.</div>' +
+        '<div class="ios-sheet-foot">' +
+          '<button class="btn gold ios-sheet-done" data-a="closeiosfs">Got it</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
   }
   function isNativeFullscreen() {
     return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
@@ -392,19 +482,19 @@
     return isNativeFullscreen() || immersiveMode;
   }
   function enterIOSImmersiveFallback() {
+    if (isIOS()) {
+      if (!isStandalonePWA()) {
+        iosFsGuideOpen = true;
+        menuOpen = false;
+        rerender();
+      }
+      return;
+    }
     immersiveMode = true;
     document.body.classList.add('immersive-mode');
-    try { window.scrollTo(0, 1); } catch (e) {}
     updateFullscreenBtn();
     fitHand();
-    if (isIOS() && !isStandalonePWA() && !iosFsGuideShown) {
-      iosFsGuideShown = true;
-      iosFsGuideOpen = true;
-      menuOpen = false;
-      renderRoom();
-    } else {
-      toast('Edge-to-edge full view enabled', true);
-    }
+    toast('Edge-to-edge full view enabled', true);
   }
   function exitImmersiveFallback() {
     immersiveMode = false;
@@ -414,6 +504,13 @@
     toast('Standard view restored', true);
   }
   function toggleFullscreen() {
+    if (isIOS()) {
+      if (isStandalonePWA()) return;
+      iosFsGuideOpen = true;
+      menuOpen = false;
+      rerender();
+      return;
+    }
     try {
       if (isNativeFullscreen()) {
         immersiveMode = false;
@@ -443,7 +540,7 @@
           res.then(function () { updateFullscreenBtn(); }, function () { enterIOSImmersiveFallback(); });
         } else {
           setTimeout(function () {
-            if (!isNativeFullscreen() && isIOS()) enterIOSImmersiveFallback();
+            if (!isNativeFullscreen()) enterIOSImmersiveFallback();
             else updateFullscreenBtn();
           }, 120);
         }
@@ -523,7 +620,18 @@
     lsSet('rr-uid', sid);
     try { sessionStorage.setItem('rr-uid', sid); } catch (e) {}
     me.uid = me.uid || sid; me.name = saved;
-    var h = (location.hash || '').match(/^#r-([A-Z0-9]{4,6})$/);
+    var h = (location.hash || '').match(/^#r-([A-Za-z0-9]{4,6})$/i);
+    if (h && isStandalonePWA() && me.name) {
+      var directCode = h[1].toUpperCase();
+      try {
+        var rs0 = await db.doc('rooms/' + directCode).get();
+        if (rs0.exists) {
+          var ps0 = await db.collection('rooms/' + directCode + '/players').get();
+          var seated0 = ps0.docs.some(function (d) { return d.id === me.uid; });
+          if (seated0 || ps0.size < 6) { await enterRoom(directCode); return; }
+        }
+      } catch (e) { /* fall through to home */ }
+    }
     if (!h && me.name && lsGet('rr-auto') === '1') {
       var last = lsGet('rr-room');
       if (last) {
@@ -533,7 +641,7 @@
         } catch (e) { /* fall through to home */ }
       }
     }
-    renderHome(h ? h[1] : '');
+    renderHome(h ? h[1].toUpperCase() : '');
   }
 
   /* ================= home ================= */
@@ -616,7 +724,7 @@
               '<div class="field-block">' +
                 '<label class="field-label" for="jc">ENTER ROOM CODE</label>' +
                 '<div class="join-input-group">' +
-                  '<input id="jc" class="input-code" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code" value="' + esc(prefill || '') + '">' +
+                  '<input id="jc" class="input-code" type="text" maxlength="140" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE OR LINK" aria-label="Room code" value="' + esc(prefill || '') + '">' +
                   '<button class="btn-home-join" data-a="join">JOIN</button>' +
                 '</div>' +
               '</div>' +
@@ -632,11 +740,11 @@
                 '</div>'
               ) : '') +
 
-              '<!-- iOS PWA Tip (Conditional) -->' +
-              ((typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent) && !window.navigator.standalone) ? (
-                '<div class="ios-install-hint" style="margin-top:14px;padding:9px 12px;background:rgba(212,175,55,0.08);border:1px solid rgba(212,175,55,0.22);border-radius:8px;font-size:11px;color:rgba(245,230,200,0.9);line-height:1.45;text-align:center;">' +
-                  '📲 <strong>iPhone Full Screen:</strong> Tap <strong>Share</strong> \u2192 <strong>Add to Home Screen</strong>, then always launch Cards24 from that icon before joining.' +
-                '</div>'
+              '<!-- iOS PWA Tip (Conditional, never shown inside standalone) -->' +
+              ((isIOS() && !isStandalonePWA()) ? (
+                '<button type="button" class="ios-install-hint" data-a="iosfs">' +
+                  '<strong>iPhone Full Screen:</strong> Tap <strong>Share</strong> &rarr; <strong>Add to Home Screen</strong> before joining a table.' +
+                '</button>'
               ) : '') +
 
               '<!-- Offline Notice (Conditional) -->' +
@@ -648,7 +756,17 @@
             '</div>' +
           '</div>' +
         '</div>' +
-      '</div>';
+      '</div>' + iosInstallSheetHTML();
+    maybeAutoOpenIOSGuide();
+    if (iosFsGuideOpen && !$app.querySelector('.ios-install-sheet')) {
+      $app.insertAdjacentHTML('beforeend', iosInstallSheetHTML());
+    }
+    if (isStandalonePWA() && !prefill && me.name) {
+      setTimeout(function () {
+        var jEl = document.getElementById('jc');
+        if (jEl && document.activeElement !== document.getElementById('nm')) jEl.focus();
+      }, 60);
+    }
   }
 
   function readName() {
@@ -673,7 +791,7 @@
 
   async function joinRoom(c) {
     var n = readName(); if (!n) return;
-    c = (c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    c = extractRoomCode(c);
     if (c.length < 4) { toast('Enter the 4-letter room code.'); return; }
     var snap = await db.doc('rooms/' + c).get();
     if (!snap.exists) { toast('No room with that code.'); return; }
@@ -1224,12 +1342,18 @@
                   '<div class="room-code-badge">' +
                     '<span class="room-code-val">' + esc(code) + '</span>' +
                   '</div>' +
-                  '<button class="btn gold lobby-copy-btn" data-a="copy" title="Copy room link">' +
-                    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>' +
-                    '<span>Copy Code</span>' +
-                  '</button>' +
+                  '<div class="room-copy-actions">' +
+                    '<button class="btn gold lobby-copy-btn" data-a="copy" title="Copy invite link">' +
+                      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>' +
+                      '<span>Copy invite link</span>' +
+                    '</button>' +
+                    '<button class="btn lobby-copy-btn lobby-copy-code-btn" data-a="copycode" title="Copy room code">' +
+                      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>' +
+                      '<span>Copy room code</span>' +
+                    '</button>' +
+                  '</div>' +
                 '</div>' +
-                '<div class="room-code-hint">Share this 4-letter code or invite link with friends to join your table.</div>' +
+                '<div class="room-code-hint">iPhone friends: install the app first, then enter the code.</div>' +
               '</div>' +
 
               '<div class="panel lobby-panel players-panel">' +
@@ -1285,7 +1409,7 @@
 
           '</div>' +
         '</div>' +
-      '</div>' + (rulesOpen ? rulesHTML() : '');
+      '</div>' + (rulesOpen ? rulesHTML() : '') + iosInstallSheetHTML();
   }
 
   function msgFor() {
@@ -1635,11 +1759,20 @@
         '</div>' +
       '</div>';
 
+    var standalone = isStandalonePWA(), ios = isIOS();
+    var fsTopBtn = standalone ? '' : (ios
+      ? '<button class="top-maroon-btn btn-fullscreen btn-ios-install" data-a="iosfs" aria-label="Install / Full screen" title="Install / Full screen">' +
+          '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#e6c678" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="M12 3v12"/><polyline points="7 8 12 3 17 8"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>' +
+          '</svg>' +
+        '</button>'
+      : '<button class="top-maroon-btn btn-fullscreen" data-a="fullscreen" aria-label="Toggle Fullscreen" title="Toggle Fullscreen">' +
+          (isFullscreen() ? EXIT_FULLSCREEN_SVG : FULLSCREEN_SVG) +
+        '</button>');
+
     var topRightHTML =
       '<div class="table-top-right">' +
-        '<button class="top-maroon-btn btn-fullscreen" data-a="fullscreen" aria-label="Toggle Fullscreen" title="Toggle Fullscreen">' +
-          (isFullscreen() ? EXIT_FULLSCREEN_SVG : FULLSCREEN_SVG) +
-        '</button>' +
+        fsTopBtn +
         '<button class="top-maroon-btn btn-menu" data-a="menu" aria-label="Table Menu" title="Menu">' +
           '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' +
             '<path d="M4 7h16M4 12h16M4 17h16"/>' +
@@ -1667,17 +1800,12 @@
       '<button class="btn danger" data-a="confirmwrong" style="min-width:140px;">Declare (-80 Pts)</button>' +
       '</div></div></div>' : '';
 
-    var iosFsModalHTML = iosFsGuideOpen ?
-      '<div class="modal" data-a="closeiosfs"><div class="sheet" style="max-width:400px;text-align:left;">' +
-      '<div class="menu-head"><h3 style="margin:0;color:var(--gold-bright);">iPhone Full Screen</h3><button class="btn icon-btn small ghost" data-a="closeiosfs">✕</button></div>' +
-      '<p style="font-size:13px;color:var(--ink);margin:8px 0 10px;">Edge-to-edge mode is active. Apple blocks browsers from hiding the Safari bar automatically, but you can hide it in one tap:</p>' +
-      '<ul style="font-size:12.5px;color:var(--ink);padding-left:18px;margin:0 0 12px;line-height:1.5;">' +
-        '<li><b>Right now (same game):</b> Tap <b>aA</b> / Page Menu in Safari’s address bar &rarr; <b>Hide Toolbar</b>.</li>' +
-        '<li><b>Every game (App icon):</b> Before starting a game, tap <b>Share</b> &rarr; <b>Add to Home Screen</b> and open Cards24 from that icon.</li>' +
-      '</ul>' +
-      '<div class="row" style="justify-content:flex-end;">' +
-      '<button class="btn gold" data-a="closeiosfs">Got it</button>' +
-      '</div></div></div>' : '';
+    maybeAutoOpenIOSGuide();
+    var iosFsModalHTML = iosInstallSheetHTML();
+
+    var menuFsRow = isStandalonePWA() ? '' : (isIOS()
+      ? '<button class="btn" data-a="iosfs">Install / Full screen</button>'
+      : '<button class="btn" data-a="fullscreen">' + (isFullscreen() ? 'Exit Fullscreen' : 'Fullscreen') + '</button>');
 
     var menuModalHTML = menuOpen ?
       '<div class="modal" data-a="closemenu"><div class="sheet menu-sheet">' +
@@ -1688,7 +1816,7 @@
       '<button class="btn" data-a="auto">Auto Arrange Hand</button>' +
       '<button class="btn" data-a="cardback">Card Back (' + backTheme.toUpperCase() + ')</button>' +
       '<button class="btn" data-a="felt">Table Felt (' + felt.toUpperCase() + ')</button>' +
-      '<button class="btn" data-a="fullscreen">' + (isFullscreen() ? 'Exit Fullscreen' : 'Fullscreen') + '</button>' +
+      menuFsRow +
       '<button class="btn" data-a="mute">' + (muted ? 'Unmute Sound' : 'Mute Sound') + '</button>' +
       '<button class="btn danger" data-a="leave">Leave Table</button>' +
       '</div></div></div>' : '';
@@ -2885,7 +3013,19 @@
       case 'scores': menuOpen = false; scoresOpen = true; renderRoom(); break;
       case 'closescores': scoresOpen = false; renderRoom(); break;
       case 'fullscreen': toggleFullscreen(); break;
-      case 'closeiosfs': iosFsGuideOpen = false; renderRoom(); break;
+      case 'iosfs':
+        menuOpen = false;
+        iosFsGuideOpen = true;
+        lsSet('rr-ios-install-seen', '1');
+        rerender();
+        break;
+      case 'closeiosfs':
+        iosFsGuideOpen = false;
+        lsSet('rr-ios-install-seen', '1');
+        rerender();
+        break;
+      case 'noop':
+        break;
       case 'dismisspwa':
         lsSet('rr-pwa-dismiss', '1');
         var ph = document.getElementById('pwa-hint');
@@ -2896,10 +3036,20 @@
         try {
           navigator.clipboard.writeText(shareUrl).then(
             function () { toast('Invite link copied! Send to your friend.', true); },
-            function () { toast('Room: ' + code, true); }
+            function () { toast('Link: ' + shareUrl, true); }
           );
         } catch (e) {
-          toast('Room: ' + code, true);
+          toast('Link: ' + shareUrl, true);
+        }
+        break;
+      case 'copycode':
+        try {
+          navigator.clipboard.writeText(code).then(
+            function () { toast('Room code copied: ' + code, true); },
+            function () { toast('Room code: ' + code, true); }
+          );
+        } catch (e) {
+          toast('Room code: ' + code, true);
         }
         break;
       case 'leave': menuOpen = false; leaveRoom(); break;
@@ -3035,6 +3185,13 @@
     }
     handleTapOrAction(ev.target, ev);
   });
+  document.addEventListener('input', function (ev) {
+    if (ev.target && ev.target.id === 'jc') {
+      var val = ev.target.value || '';
+      var cleaned = extractRoomCode(val);
+      if (cleaned !== val) ev.target.value = cleaned;
+    }
+  });
   document.addEventListener('change', function (ev) {
     if (!ev.target.dataset) return;
     if (ev.target.dataset.a === 'timer') setRoom({ turnSecs: +ev.target.value });
@@ -3087,7 +3244,11 @@
     showDealerNudge: showDealerNudge,
     cancelNudgeBubble: cancelNudgeBubble,
     dealerSay: dealerSay,
-    nudgeState: nudgeState
+    nudgeState: nudgeState,
+    isIOS: isIOS,
+    isStandalonePWA: isStandalonePWA,
+    getIOSBrowser: getIOSBrowser,
+    extractRoomCode: extractRoomCode
   };
 
   boot();

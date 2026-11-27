@@ -127,12 +127,16 @@ const server = http.createServer((req, res) => {
     }
 
     const ext = path.extname(filePath).toLowerCase();
-    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+    const isManifest = path.basename(filePath).toLowerCase() === 'manifest.json';
+    const contentType = isManifest ? 'application/manifest+json; charset=utf-8' : (MIME_TYPES[ext] || 'application/octet-stream');
 
-    res.writeHead(200, {
+    const headers = {
       'Content-Type': contentType,
       'Access-Control-Allow-Origin': '*'
-    });
+    };
+    if (isManifest) headers['Cache-Control'] = 'no-cache';
+
+    res.writeHead(200, headers);
 
     if (req.method === 'HEAD') {
       res.end();

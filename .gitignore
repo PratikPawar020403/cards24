@@ -5,5 +5,7 @@ Thumbs.db
 test_screenshots/
 *.png
 !dealer-lady.png
+!icons/
+!icons/*.png
 inspect_seats.js
 test_playwright.js
