@@ -6,7 +6,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "sync": "node sync.js"
+    "sync": "node sync.js",
+    "test": "node sync.js && node test_nudge_placement.js && node verify_tap_targets.js && node test_overflow.js && node test_hit_test.js && node test_tap_suite.js && node test_full_flow.js && node test_drag_to_discard.js && node test_pure_seq_protection.js && node test_home_redesign.js && node test_lobby_redesign.js"
   },
   "dependencies": {
     "ws": "^8.18.0"

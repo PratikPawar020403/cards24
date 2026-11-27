@@ -23,6 +23,10 @@
   --font-display: 'Cinzel', Georgia, serif;
   --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
   --font-card: 'Playfair Display', Georgia, serif;
+  --sat: env(safe-area-inset-top, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
 
   /* Royal Haveli Color Palette */
   --room-bg: #0d0704;
@@ -686,9 +690,19 @@ body.immersive-mode .table-top-left .table-mode-meta {
 }
 .table-seat.slot-LM { left: 14%; top: 43%; }
 .table-seat.slot-TL { left: 29%; top: 24%; }
-.table-seat.slot-TR { left: 71%; top: 24%; }
+.table-seat.slot-TR { left: 74%; top: 24%; }
 .table-seat.slot-RM { left: 84%; top: 43%; }
 .table-seat.slot-TL2 { left: 38.5%; top: 20%; }
+
+/* Reserved layout region for dealer speech/nudge bubble (right of dealer by default) */
+.dealer-bubble-slot {
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 2px;
+  width: clamp(140px, 18vw, 220px);
+  height: clamp(36px, 8vh, 54px);
+  pointer-events: none;
+}
 
 .seat-name-wrap {
   position: absolute;
@@ -1121,6 +1135,7 @@ body.immersive-mode .table-top-left .table-mode-meta {
   }
   .table-seat.slot-TL { left: 30%; }
   .table-seat.slot-TL2 { left: 39.5%; }
+  .table-seat.slot-TR { left: 77%; }
   .table-bottom-bar {
     height: clamp(52px, 11.5vh, 58px);
     gap: clamp(6px, 1.4vw, 16px);
@@ -1373,7 +1388,7 @@ body.immersive-mode .table-top-left .table-mode-meta {
   .table-seat.slot-RM { left: 86%; top: 35.5%; }
   .table-seat.slot-TL { left: 30.5%; top: 13%; }
   .table-seat.slot-TL2 { left: 40%; top: 12%; }
-  .table-seat.slot-TR { left: 75%; top: 13%; }
+  .table-seat.slot-TR { left: 75.5%; top: 13%; }
   .table-seat.slot-TL .seat-name-wrap,
   .table-seat.slot-TL2 .seat-name-wrap,
   .table-seat.slot-TR .seat-name-wrap {
@@ -4316,10 +4331,18 @@ button,
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Dealer Speech / Nudge Bubble */
-.table-dealer-anchor .dealer-bubble {
-  position: absolute;
-  z-index: 20;
+/* Dealer Speech / Nudge Bubble (collision-proof fixed overlay, zero layout shift) */
+.dealer-bubble {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  pointer-events: none;
+  margin: 0;
+  will-change: transform, opacity;
+}
+.dealer-bubble-card {
+  position: relative;
   box-sizing: border-box;
   width: max-content;
   max-width: 220px;
@@ -4338,25 +4361,25 @@ button,
   text-align: left;
   white-space: normal;
   word-wrap: break-word;
-  pointer-events: none;
   opacity: 1;
   transition: opacity 200ms ease-out;
 }
-.table-dealer-anchor .dealer-bubble.compact {
-  max-width: 186px;
-  padding: 5px 9px;
-  font-size: 12.5px;
-  line-height: 1.2;
+.dealer-bubble.small .dealer-bubble-card {
+  max-width: 170px;
+  min-width: 76px;
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 1.22;
 }
-.table-dealer-anchor .dealer-bubble.ultra-compact {
-  max-width: 118px;
-  min-width: 72px;
-  padding: 4px 8px;
-  font-size: 11.5px;
-  line-height: 1.18;
+.dealer-bubble.ellipsize .dealer-bubble-card {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.table-dealer-anchor .dealer-bubble::before,
-.table-dealer-anchor .dealer-bubble::after {
+.dealer-bubble-card::before,
+.dealer-bubble-card::after {
   content: '';
   position: absolute;
   top: var(--tail-top, 12px);
@@ -4365,22 +4388,22 @@ button,
   border-style: solid;
   pointer-events: none;
 }
-.table-dealer-anchor .dealer-bubble[data-side="right"]::before {
+.dealer-bubble[data-side="right"] .dealer-bubble-card::before {
   left: -7px;
   border-width: 5px 7px 5px 0;
   border-color: transparent rgba(255, 255, 255, 0.18) transparent transparent;
 }
-.table-dealer-anchor .dealer-bubble[data-side="right"]::after {
+.dealer-bubble[data-side="right"] .dealer-bubble-card::after {
   left: -6px;
   border-width: 5px 6px 5px 0;
   border-color: transparent rgba(27, 18, 40, 0.92) transparent transparent;
 }
-.table-dealer-anchor .dealer-bubble[data-side="left"]::before {
+.dealer-bubble[data-side="left"] .dealer-bubble-card::before {
   right: -7px;
   border-width: 5px 0 5px 7px;
   border-color: transparent transparent transparent rgba(255, 255, 255, 0.18);
 }
-.table-dealer-anchor .dealer-bubble[data-side="left"]::after {
+.dealer-bubble[data-side="left"] .dealer-bubble-card::after {
   right: -6px;
   border-width: 5px 0 5px 6px;
   border-color: transparent transparent transparent rgba(27, 18, 40, 0.92);
@@ -4393,13 +4416,13 @@ button,
   from { opacity: 0; transform: translateX(4px) scale(0.95); }
   to { opacity: 1; transform: translateX(0) scale(1); }
 }
-.table-dealer-anchor .dealer-bubble.entering[data-side="right"] {
+.dealer-bubble.entering[data-side="right"] .dealer-bubble-card {
   animation: dealerBubblePopRight 150ms ease-out both;
 }
-.table-dealer-anchor .dealer-bubble.entering[data-side="left"] {
+.dealer-bubble.entering[data-side="left"] .dealer-bubble-card {
   animation: dealerBubblePopLeft 150ms ease-out both;
 }
-.table-dealer-anchor .dealer-bubble.leaving {
+.dealer-bubble.leaving .dealer-bubble-card {
   opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -4407,8 +4430,8 @@ button,
     from { opacity: 0; }
     to { opacity: 1; }
   }
-  .table-dealer-anchor .dealer-bubble.entering[data-side="right"],
-  .table-dealer-anchor .dealer-bubble.entering[data-side="left"] {
+  .dealer-bubble.entering[data-side="right"] .dealer-bubble-card,
+  .dealer-bubble.entering[data-side="left"] .dealer-bubble-card {
     animation: dealerBubblePopFade 150ms ease-out both;
   }
 }
@@ -6009,7 +6032,7 @@ button,
   var dragIds = null, drag = null, didRealDrag = false, lastBuzz = -1;
   var pointerIsDown = false, deferredRender = false, activePointer = null, lastTapHandledAt = 0;
   var pendingBots = 0, dropBarEl = null, justGroupedIdx = -1;
-  var nudgeState = { active: null, outTimer: null, hideTimer: null, consumed: {}, lastMsgByRoom: {}, lastTrackKey: '', sessionJoinedAt: Date.now() };
+  var nudgeState = { active: null, outTimer: null, hideTimer: null, consumed: {}, lastMsgByRoom: {}, lastTrackKey: '', sessionJoinedAt: Date.now(), lastSkippedReason: null };
   var reduced = false; try { reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { reduced = false; }
 
   var NUDGE_ELAPSED_MS = { 20: 15000, 30: 20000, 45: 30000, 60: 40000 };
@@ -7385,6 +7408,7 @@ button,
     var dealerHTML =
       '<div class="table-dealer-anchor dealer-cell" data-a="dealer">' +
         '<img src="dealer-lady.png" class="table-dealer-img" alt="Dealer">' +
+        '<div class="dealer-bubble-slot" aria-hidden="true"></div>' +
       '</div>';
 
     /* Main Hand */
@@ -7766,86 +7790,150 @@ button,
     var y = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
     return x * y;
   }
-  function positionDealerBubble(b, d) {
-    if (!b || !d || d.classList.contains('dealer-home')) return;
+  function getSafeViewportBounds() {
     var vw = window.innerWidth || 844, vh = window.innerHeight || 390;
-    var pCount = (S && S.order) ? S.order.length : Object.keys(players || {}).length;
-    var compact = pCount >= 6 || vw <= 720 || vh <= 320;
-    var ultra = pCount >= 6 && vh <= 290 && vw <= 700;
-    b.classList.toggle('compact', !!compact);
-    b.classList.toggle('ultra-compact', !!ultra);
-
+    var cs = null;
+    try { cs = getComputedStyle(document.documentElement); } catch (e) {}
+    var sat = cs ? (parseFloat(cs.getPropertyValue('--sat')) || 0) : 0;
+    var sar = cs ? (parseFloat(cs.getPropertyValue('--sar')) || 0) : 0;
+    var sab = cs ? (parseFloat(cs.getPropertyValue('--sab')) || 0) : 0;
+    var sal = cs ? (parseFloat(cs.getPropertyValue('--sal')) || 0) : 0;
+    return {
+      left: Math.max(6, Math.round(sal) + 4),
+      top: Math.max(4, Math.round(sat) + 2),
+      right: vw - Math.max(6, Math.round(sar) + 4),
+      bottom: vh - Math.max(6, Math.round(sab) + 4),
+      vw: vw,
+      vh: vh
+    };
+  }
+  function collectBubbleObstacles() {
+    var pad = 6;
+    var selStr = [
+      '.table-seat',
+      '.seat-avatar-container',
+      '.seat-name-wrap',
+      '.seat-player-name',
+      '.table-top-left',
+      '.btn-back',
+      '.table-elapsed-timer',
+      '.table-mode-meta',
+      '.table-top-right',
+      '.top-maroon-btn',
+      '.status-banner-text',
+      '.table-center-row .pile',
+      '.finish-pile',
+      '.table-quick-rail',
+      '.btn-rail-util',
+      '#hand .card',
+      '#hand .group-pill-wrap',
+      '.table-bottom-bar'
+    ].join(', ');
+    var els = document.querySelectorAll(selStr);
+    var obs = [];
+    for (var i = 0; i < els.length; i++) {
+      var r = els[i].getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        obs.push({
+          left: r.left - pad,
+          top: r.top - pad,
+          right: r.right + pad,
+          bottom: r.bottom + pad
+        });
+      }
+    }
+    return obs;
+  }
+  function placeBubble(b, d) {
+    if (!b || !d || d.classList.contains('dealer-home')) return { placed: true, candidate: 'home' };
+    var safe = getSafeViewportBounds();
     var dr = d.getBoundingClientRect();
     var img = d.querySelector('.table-dealer-img');
     var ir = img ? img.getBoundingClientRect() : dr;
-    if ((!ir.width || !dr.width) && img && !img.complete) {
-      img.addEventListener('load', function () { positionDealerBubble(b, d); }, { once: true });
+    if ((!ir.width || ir.width < 12) && img && !img.complete) {
+      img.addEventListener('load', function () {
+        var cur = document.getElementById('bubble');
+        if (cur && nudgeState.active) placeBubble(cur, d);
+      }, { once: true });
     }
     if (!ir.width || ir.width < 12) {
-      var estH = Math.min(150, Math.max(66, vh * 0.19));
-      var estW = Math.round(estH * 0.72);
-      var estTop = Math.max(2, Math.min(10, vh * 0.01));
-      var estLeft = Math.round((vw - estW) / 2);
+      var estH = safe.vh <= 310 ? 44 : Math.min(150, Math.max(66, safe.vh * 0.19));
+      var estW = Math.round(estH * 0.78);
+      var estTop = safe.vh <= 310 ? 0 : Math.max(2, Math.min(10, safe.vh * 0.01));
+      var estLeft = Math.round((safe.vw - estW) / 2);
       ir = { left: estLeft, right: estLeft + estW, top: estTop, bottom: estTop + estH, width: estW, height: estH };
-      if (!dr.width) dr = { left: vw / 2, top: estTop, right: vw / 2, bottom: estTop, width: 0, height: 0 };
     }
 
-    b.style.maxWidth = ultra ? '118px' : (compact ? '190px' : '220px');
-    var bw = b.offsetWidth || (compact ? 176 : 210);
-    var bh = b.offsetHeight || 36;
-    var headY = ir.top + ir.height * 0.25;
-    var headBox = {
-      left: ir.left + ir.width * 0.1,
-      right: ir.right - ir.width * 0.1,
+    var dealerBox = {
+      left: ir.left + 2,
+      right: ir.right - 2,
       top: ir.top,
-      bottom: ir.top + ir.height * 0.75
+      bottom: ir.top + ir.height
     };
+    var obstacles = collectBubbleObstacles();
+    obstacles.push(dealerBox);
 
-    var obsEls = document.querySelectorAll('.table-top-left, .table-top-right, .table-seat, .status-banner-text, .table-center-row .pile, .table-quick-rail, #hand');
-    var obstacles = [headBox];
-    for (var i = 0; i < obsEls.length; i++) {
-      var r = obsEls[i].getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) obstacles.push({ left: r.left - 3, top: r.top - 3, right: r.right + 3, bottom: r.bottom + 3 });
+    var card = b.querySelector('.dealer-bubble-card') || b;
+    var headY = ir.top + ir.height * 0.28;
+    var candidates = [
+      { id: 'right', side: 'right', small: false, ellipsize: false },
+      { id: 'left', side: 'left', small: false, ellipsize: false },
+      { id: 'right-small', side: 'right', small: true, ellipsize: false },
+      { id: 'left-small', side: 'left', small: true, ellipsize: false },
+      { id: 'right-ellipsize', side: 'right', small: true, ellipsize: true },
+      { id: 'left-ellipsize', side: 'left', small: true, ellipsize: true }
+    ];
+
+    var chosen = null;
+    for (var ci = 0; ci < candidates.length; ci++) {
+      var cand = candidates[ci];
+      b.classList.toggle('small', cand.small);
+      b.classList.toggle('ellipsize', cand.ellipsize);
+      var bw = card.offsetWidth || (cand.small ? 170 : 220);
+      var bh = card.offsetHeight || 36;
+      var xOffsets = cand.side === 'right' ? [ir.right + 10, ir.right + 7, ir.right + 14] : [ir.left - 10 - bw, ir.left - 7 - bw, ir.left - 14 - bw];
+      var yOffsets = [headY - bh * 0.45, safe.top, ir.top + 2, headY - bh * 0.25, ir.top + ir.height * 0.48 - bh * 0.5];
+
+      for (var xi = 0; xi < xOffsets.length && !chosen; xi++) {
+        var vx = xOffsets[xi];
+        for (var yi = 0; yi < yOffsets.length; yi++) {
+          var vy = yOffsets[yi];
+          if (vx < safe.left || vx + bw > safe.right || vy < safe.top || vy + bh > safe.bottom) continue;
+          var box = { left: vx, top: vy, right: vx + bw, bottom: vy + bh };
+          var hit = false;
+          for (var oi = 0; oi < obstacles.length; oi++) {
+            if (rectOverlapArea(box, obstacles[oi]) > 0) { hit = true; break; }
+          }
+          if (!hit) {
+            chosen = { cand: cand, vx: vx, vy: vy, bw: bw, bh: bh };
+            break;
+          }
+        }
+      }
+      if (chosen) break;
     }
 
-    var safeLeft = 6, safeRight = vw - 6, safeTop = 2, safeBot = vh - 6;
-    var yOffsets = [safeTop, headY - bh * 0.48, ir.top + 2, headY - bh * 0.25, ir.top + ir.height * 0.42 - bh * 0.5];
-    var xGaps = [8, 12, 18, 4, 28, 40];
-    var maxWOptions = ultra ? [118, 108, 98] : (compact ? [190, 165, 138] : [220, 190]);
-
-    var best = null, bestScore = Infinity;
-    maxWOptions.forEach(function (mw) {
-      b.style.maxWidth = mw + 'px';
-      var curW = b.offsetWidth || mw;
-      var curH = b.offsetHeight || bh;
-      xGaps.forEach(function (gap) {
-        yOffsets.forEach(function (cy) {
-          var vy = Math.max(safeTop, Math.min(safeBot - curH, cy));
-          var rx = Math.max(safeLeft, Math.min(safeRight - curW, ir.right + gap));
-          var lx = Math.max(safeLeft, Math.min(safeRight - curW, ir.left - gap - curW));
-          [{ side: 'right', vx: rx }, { side: 'left', vx: lx }].forEach(function (pos) {
-            var box = { left: pos.vx, top: vy, right: pos.vx + curW, bottom: vy + curH };
-            var overlap = 0;
-            for (var j = 0; j < obstacles.length; j++) overlap += rectOverlapArea(box, obstacles[j]);
-            var sideEdge = pos.side === 'right' ? (pos.vx < ir.right - 2 ? 1 : 0) : (pos.vx + curW > ir.left + 2 ? 1 : 0);
-            var distHead = Math.abs((vy + curH / 2) - headY);
-            var widthPenalty = (compact ? 190 - mw : 220 - mw) * 0.25;
-            var roomBias = pos.side === 'right' ? ((vw - ir.right) >= ir.left ? 0 : 6) : (ir.left > (vw - ir.right) ? 0 : 6);
-            var score = (overlap > 0 ? 100000 + overlap * 100 : 0) + sideEdge * 50000 + distHead + widthPenalty + roomBias;
-            if (score < bestScore) { bestScore = score; best = { side: pos.side, vx: pos.vx, vy: vy, mw: mw, curH: curH }; }
-          });
-        });
-      });
-    });
-
-    if (best) {
-      b.style.maxWidth = best.mw + 'px';
-      b.dataset.side = best.side;
-      b.style.left = Math.round(best.vx - dr.left) + 'px';
-      b.style.top = Math.round(best.vy - dr.top) + 'px';
-      var tailTop = Math.max(8, Math.min(best.curH - 12, Math.round(headY - best.vy - 5)));
-      b.style.setProperty('--tail-top', tailTop + 'px');
+    if (!chosen) {
+      nudgeState.lastSkippedReason = 'no-non-overlapping-slot';
+      try {
+        if (typeof console !== 'undefined' && console.debug) {
+          console.debug('[dealer-nudge] skipped bubble at ' + safe.vw + 'x' + safe.vh + ': no non-overlapping candidate');
+        }
+      } catch (e) {}
+      if (b.parentNode) b.remove();
+      return { placed: false, skipped: true };
     }
+
+    nudgeState.lastSkippedReason = null;
+    b.classList.toggle('small', chosen.cand.small);
+    b.classList.toggle('ellipsize', chosen.cand.ellipsize);
+    b.dataset.side = chosen.cand.side;
+    b.dataset.candidate = chosen.cand.id;
+    var tx = Math.round(chosen.vx), ty = Math.round(chosen.vy);
+    b.style.transform = 'translate3d(' + tx + 'px,' + ty + 'px,0)';
+    var tailTop = Math.max(8, Math.min(chosen.bh - 12, Math.round(headY - ty - 5)));
+    card.style.setProperty('--tail-top', tailTop + 'px');
+    return { placed: true, skipped: false, candidate: chosen.cand.id, x: tx, y: ty, width: chosen.bw, height: chosen.bh };
   }
   function cancelNudgeBubble(immediate) {
     clearTimeout(nudgeState.outTimer); nudgeState.outTimer = null;
@@ -7853,7 +7941,7 @@ button,
     var active = nudgeState.active;
     nudgeState.active = null;
     var el = document.getElementById('bubble');
-    if (el && el.dataset && el.dataset.nudge === '1') {
+    if (el && (!el.dataset || el.dataset.nudge === '1')) {
       if (immediate) {
         el.remove();
       } else {
@@ -7865,20 +7953,31 @@ button,
   }
   function mountTableBubble(text, durMs, isNudge, animEntered) {
     var d = document.querySelector('.dealer-cell, .dealer'); if (!d) return null;
-    var b = d.querySelector('.dealer-bubble, .bubble');
+    var isHome = d.classList.contains('dealer-home');
+    var host = isHome ? d : (document.querySelector('.table-screen-shell') || document.body);
+    var b = document.getElementById('bubble');
     if (!b) {
       b = document.createElement('div');
-      b.className = d.classList.contains('dealer-home') ? 'bubble' : 'dealer-bubble';
+      b.className = isHome ? 'bubble' : 'dealer-bubble';
       b.id = 'bubble';
       b.setAttribute('role', 'status');
       b.setAttribute('aria-live', 'polite');
-      d.appendChild(b);
+      if (!isHome) {
+        var inner = document.createElement('div');
+        inner.className = 'dealer-bubble-card';
+        b.appendChild(inner);
+      }
+      host.appendChild(b);
+    } else if (b.parentNode !== host) {
+      host.appendChild(b);
     }
     b.classList.remove('leaving', 'entering');
     if (isNudge) b.dataset.nudge = '1'; else delete b.dataset.nudge;
-    b.textContent = text;
-    if (!d.classList.contains('dealer-home')) {
-      positionDealerBubble(b, d);
+    var targetEl = isHome ? b : (b.querySelector('.dealer-bubble-card') || b);
+    targetEl.textContent = text;
+    if (!isHome) {
+      var res = placeBubble(b, d);
+      if (!res || !res.placed) return null;
       if (animEntered) b.classList.add('entering');
     }
     return b;
@@ -8928,11 +9027,21 @@ button,
     if (ev.key === 'Enter' && ev.target.id === 'jc') joinRoom(ev.target.value);
     if (ev.key === 'Escape') { menuOpen = false; rulesOpen = false; scoresOpen = false; reactOpen = false; iosFsGuideOpen = false; if (code) renderRoom(); else rerender(); }
   });
-  window.addEventListener('resize', function () {
+  function handleViewportRelayout() {
     fitHand();
-    var b = document.getElementById('bubble'), d = document.querySelector('.dealer-cell');
-    if (b && d) positionDealerBubble(b, d);
-  });
+    var d = document.querySelector('.dealer-cell');
+    if (!d) return;
+    if (nudgeState.active && Date.now() < nudgeState.active.expiresAt) {
+      mountTableBubble(nudgeState.active.text, nudgeState.active.expiresAt - Date.now(), true, false);
+    } else if (dealerBubble && Date.now() - dealerBubble.t < 2500) {
+      mountTableBubble(dealerBubble.text, 2500 - (Date.now() - dealerBubble.t), false, false);
+    } else {
+      var b = document.getElementById('bubble');
+      if (b) placeBubble(b, d);
+    }
+  }
+  window.addEventListener('resize', handleViewportRelayout);
+  window.addEventListener('orientationchange', handleViewportRelayout);
   function rerender() { if (code && room) renderRoom(); else { var jc = document.getElementById('jc'), nm = document.getElementById('nm'); var v = [jc ? jc.value : '', nm ? nm.value : '']; if (nm) me.name = v[1]; renderHome(v[0]); if (rulesOpen) { $app.insertAdjacentHTML('beforeend', rulesHTML()); } } }
 
   window.__RR = {
@@ -8970,6 +9079,7 @@ button,
     checkSlowPlayerNudge: checkSlowPlayerNudge,
     showDealerNudge: showDealerNudge,
     cancelNudgeBubble: cancelNudgeBubble,
+    placeBubble: placeBubble,
     dealerSay: dealerSay,
     nudgeState: nudgeState,
     isIOS: isIOS,
