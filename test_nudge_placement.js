@@ -3,6 +3,8 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 
+const NUDGE_LIST = require('./nudge-messages');
+
 const VIEWPORTS = [
   { w: 640, h: 270, label: '640x270' },
   { w: 740, h: 360, label: '740x360' },
@@ -13,10 +15,15 @@ const VIEWPORTS = [
 ];
 const PLAYER_COUNTS = [2, 3, 4, 5, 6];
 const MAX_NAME_14 = 'Maximilian-Anderson'.slice(0, 14);
+const SHORTEST_MSG = NUDGE_LIST.slice().sort((a, b) => a.length - b.length)[0].replace(/\{name\}/g, 'Rohan');
+const LONGEST_TEMPLATE = NUDGE_LIST
+  .map((t) => t.replace(/\{name\}/g, MAX_NAME_14))
+  .sort((a, b) => b.length - a.length)[0];
+
 const CASES = [
-  { key: 'short', slowName: 'Rohan', text: 'Your move, Rohan.' },
-  { key: '2line', slowName: 'Vikram', text: "Whenever you're ready, Vikram." },
-  { key: 'longname', slowName: MAX_NAME_14, text: `The table is waiting, ${MAX_NAME_14}.` }
+  { key: 'short', slowName: 'Rohan', text: SHORTEST_MSG },
+  { key: '2line', slowName: 'Vikram', text: NUDGE_LIST[8].replace(/\{name\}/g, 'Vikram') },
+  { key: 'longest14', slowName: MAX_NAME_14, text: LONGEST_TEMPLATE }
 ];
 
 const SHOTS_DIR = 'C:/Users/prati/.gemini/antigravity/brain/8ba9dd00-fec2-4016-920e-44c60bb11030/scratch/nudge_placement_shots';

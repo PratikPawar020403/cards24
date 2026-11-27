@@ -312,13 +312,7 @@
     };
   }
   function pickNudgeTemplate(messages, roomCode, round, turnN, nudgeIdx, lastMsgByRoom) {
-    var pool = [];
-    if (Array.isArray(messages)) {
-      pool = messages;
-    } else if (messages && typeof messages === 'object') {
-      if (nudgeIdx > 0 && Array.isArray(messages.later) && messages.later.length) pool = messages.later;
-      else if (Array.isArray(messages.gentle)) pool = messages.gentle;
-    }
+    var pool = Array.isArray(messages) ? messages : [];
     if (!pool.length) return '';
     var rng = mulberry32(hashNudgeSeed(String(roomCode || '') + '|' + round + '|' + turnN + '|' + nudgeIdx));
     var idx = Math.floor(rng() * pool.length);

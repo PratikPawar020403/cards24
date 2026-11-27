@@ -1,19 +1,24 @@
 /* Editable Dealer Nudge Messages for slow players.
- * Replace strings in `gentle` (or add a `later` array for follow-up nudges in No timer mode).
  * Use {name} as a placeholder for the slow player's name.
  */
 (function (root) {
   'use strict';
 
-  var NUDGE_MESSAGES = {
-    gentle: [
-      "{name}, it's your turn.",
-      "Take your time, {name}.",
-      "The table is waiting, {name}.",
-      "Whenever you're ready, {name}.",
-      "Your move, {name}."
-    ]
-  };
+  var NUDGE_MESSAGES = [
+    'abe khel na {name}',
+    'Kal khelega ky ? {name}',
+    'kitne time lagega ?',
+    'jaldi khel kal subhe panvel jana hai',
+    'abe saale',
+    'loveday ❤️',
+    '{name}, cards ghoorne se achhe nahi honge.',
+    '{name}, game khatam karna hai aaj hi.',
+    'Dealer ko neend aa rahi hai, {name}.',
+    '{name}, so gaya kya beta?',
+    'Bhai {name}, jaldi kar, sabko ghar jaana hai.',
+    '{name}, game dekh, phone nahi!',
+    '{name}, tu itna slow kyun hai bhai?'
+  ];
 
   if (typeof module !== 'undefined' && module.exports) module.exports = NUDGE_MESSAGES;
   else root.RummyNudgeMessages = NUDGE_MESSAGES;
