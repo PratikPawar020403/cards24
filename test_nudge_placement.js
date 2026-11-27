@@ -193,5 +193,118 @@ fs.mkdirSync(SHOTS_DIR, { recursive: true });
   console.table(rows);
   assert.strictEqual(overlapFailures, 0, `Expected 0 collision failures across matrix, got ${overlapFailures}`);
   console.log(`\nALL ${rows.length} MATRIX CASES PASSED WITH ZERO OVERLAPS!`);
+
+  // ==================== PART 2: FAKE-CLOCK NUDGE SCHEDULE (45s ONLY: 20, 30, 40s) ====================
+  const sPage = await browser.newPage({ viewport: { width: 1280, height: 720 }, hasTouch: true });
+  await sPage.goto(fileUrl);
+  const schedReport = await sPage.evaluate(() => {
+    const RR = window.__RR, L = window.RummyLogic;
+    const msgs = window.RummyNudgeMessages;
+    const players = {
+      u1: { uid: 'u1', name: 'Rohan', bot: false, joinedAt: 0, seen: 0 },
+      u2: { uid: 'u2', name: 'Vikram', bot: false, joinedAt: 0, seen: 0 },
+      bot1: { uid: 'bot1', name: 'Kavya (bot)', bot: true }
+    };
+    const turn0 = 100000;
+    const baseState = { phase: 'play', round: 0, turnN: 1, turn: 'u1', stage: 'draw', turnAt: turn0, status: { u1: 'active', u2: 'active', bot1: 'active' } };
+    const room45 = { code: 'ROOM45', turnSecs: 45, nudges: true };
+
+    // 1. Check 45s exact triggers at 20, 30, 40s (and NOT at 19.9, 29.9, 39.9)
+    const consumed = {}, lastMap = {}, turnBefore = {};
+    const fired = [];
+    for (let sec = 0; sec <= 44; sec += 0.5) {
+      const now = turn0 + sec * 1000;
+      const r = RR.evalDealerNudge({ now, S: baseState, room: room45, players, meUid: 'u1', dealUntil: 0, sessionJoinedAt: 90000, consumed, lastMsgByRoom: lastMap, turnBeforeMsg: turnBefore, messages: msgs });
+      if (r) {
+        if (turnBefore[r.turnSeedKey] === undefined) turnBefore[r.turnSeedKey] = lastMap[room45.code] || null;
+        consumed[r.key] = true;
+        lastMap[room45.code] = r.template;
+        fired.push({ sec, idx: r.nudgeIdx, text: r.text, tmpl: r.template });
+      }
+    }
+
+    // 2. Check next turn's 0 message never equals previous turn's 2 message
+    const turn2State = { ...baseState, turnN: 2, turn: 'u2', turnAt: turn0 + 50000 };
+    const nextTurn0 = RR.evalDealerNudge({ now: turn0 + 70000, S: turn2State, room: room45, players, meUid: 'u1', dealUntil: 0, sessionJoinedAt: 90000, consumed, lastMsgByRoom: lastMap, turnBeforeMsg: turnBefore, messages: msgs });
+
+    // 3. Fire even AFTER player draws (stage === 'discard'), AND drawing does NOT cancel live bubble
+    const realDateNow = Date.now;
+    let fakeNow = turn0 + 19500;
+    Date.now = () => fakeNow;
+    try {
+      RR.me.uid = 'u1'; RR.me.name = 'Rohan'; RR.code = 'DRAW';
+      RR.room = { code: 'DRAW', hostId: 'u1', status: 'playing', mode: 'points', turnSecs: 45, nudges: true };
+      RR.players = players;
+      RR.nudgeState.consumed = {}; RR.nudgeState.lastMsgByRoom = {}; RR.nudgeState.turnBeforeMsg = {}; RR.nudgeState.sessionJoinedAt = turn0 - 5000;
+      const liveDeal = L.newDeal({ order: ['u1', 'u2'], round: 0, mode: 'points', baseTotals: {}, now: turn0 });
+      liveDeal.phase = 'play'; liveDeal.stage = 'draw'; liveDeal.turn = 'u1'; liveDeal.turnN = 3; liveDeal.turnAt = turn0;
+      RR.S = liveDeal; RR.dealUntil = 0; RR.renderTable();
+      fakeNow = turn0 + 20000;
+      RR.checkSlowPlayerNudge(fakeNow); // 20s fires
+      var bubbleAt20 = !!document.getElementById('bubble');
+      RR.act({ type: 'drawStock' }, { skipFly: true }); // Drawing must NOT cancel!
+      var bubbleAfterDraw = !!document.getElementById('bubble');
+      fakeNow = turn0 + 30000;
+      var nudgeAt30AfterDraw = RR.checkSlowPlayerNudge(fakeNow);
+    } finally {
+      Date.now = realDateNow;
+    }
+
+    // 4. Act (discard) at 25s -> turn ends -> 30s and 40s do NOT fire
+    const c2 = {}, l2 = {}, tb2 = {};
+    const early20 = RR.evalDealerNudge({ now: turn0 + 20000, S: baseState, room: room45, players, meUid: 'u1', dealUntil: 0, sessionJoinedAt: 90000, consumed: c2, lastMsgByRoom: l2, turnBeforeMsg: tb2, messages: msgs });
+    c2[early20.key] = true;
+    const endedTurnState = { ...baseState, turn: 'u2', turnN: 2, stage: 'draw', turnAt: turn0 + 25000 };
+    const afterActTurn30 = RR.evalDealerNudge({ now: turn0 + 30000, S: endedTurnState, room: room45, players, meUid: 'u1', dealUntil: 0, sessionJoinedAt: 90000, consumed: c2, lastMsgByRoom: l2, turnBeforeMsg: tb2, messages: msgs });
+    const afterActTurn40 = RR.evalDealerNudge({ now: turn0 + 40000, S: endedTurnState, room: room45, players, meUid: 'u1', dealUntil: 0, sessionJoinedAt: 90000, consumed: c2, lastMsgByRoom: tb2, turnBeforeMsg: tb2, messages: msgs });
+
+    // 5. Other timer options (20, 30, 60, 0) & bots -> NO nudges
+    const otherTimers = [20, 30, 60, 0].map((ts) => {
+      for (let s = 1; s <= 120; s += 5) {
+        const x = RR.evalDealerNudge({ now: turn0 + s * 1000, S: baseState, room: { code: 'OTH', turnSecs: ts, nudges: true }, players, meUid: 'u1', dealUntil: 0, sessionJoinedAt: 90000, consumed: {}, lastMsgByRoom: {}, turnBeforeMsg: {}, messages: msgs });
+        if (x) return ts;
+      }
+      return null;
+    });
+    const botNudge = RR.evalDealerNudge({ now: turn0 + 20000, S: { ...baseState, turn: 'bot1' }, room: room45, players, meUid: 'u1', dealUntil: 0, sessionJoinedAt: 90000, consumed: {}, lastMsgByRoom: {}, turnBeforeMsg: {}, messages: msgs });
+
+    // 6. Reconnect at 33s -> skips 20s and 30s, shows ONLY 40s nudge & matches Client A
+    const reConnAt33 = RR.evalDealerNudge({ now: turn0 + 33000, S: baseState, room: room45, players, meUid: 'u2', dealUntil: 0, sessionJoinedAt: turn0 + 33000, consumed: {}, lastMsgByRoom: {}, turnBeforeMsg: {}, messages: msgs });
+    const reConnAt38 = RR.evalDealerNudge({ now: turn0 + 38000, S: baseState, room: room45, players, meUid: 'u2', dealUntil: 0, sessionJoinedAt: turn0 + 33000, consumed: {}, lastMsgByRoom: {}, turnBeforeMsg: {}, messages: msgs });
+    const reConnAt40 = RR.evalDealerNudge({ now: turn0 + 40000, S: baseState, room: room45, players, meUid: 'u2', dealUntil: 0, sessionJoinedAt: turn0 + 33000, consumed: {}, lastMsgByRoom: {}, turnBeforeMsg: {}, messages: msgs });
+
+    return {
+      fired,
+      nextTurnTmpl: nextTurn0 && nextTurn0.template,
+      bubbleAt20,
+      bubbleAfterDraw,
+      nudgeAt30Idx: nudgeAt30AfterDraw && nudgeAt30AfterDraw.nudgeIdx,
+      afterActTurn30,
+      afterActTurn40,
+      otherTimers,
+      botNudge,
+      reConnAt33,
+      reConnAt38,
+      reConn40Tmpl: reConnAt40 && reConnAt40.template
+    };
+  });
+
+  assert.deepStrictEqual(schedReport.fired.map((f) => [f.sec, f.idx]), [[20, 0], [30, 1], [40, 2]]);
+  const tmpls = schedReport.fired.map((f) => f.tmpl);
+  assert.strictEqual(new Set(tmpls).size, 3, 'All 3 nudges within same turn must be distinct');
+  assert.notStrictEqual(schedReport.nextTurnTmpl, tmpls[2], 'Next turn 0 message must differ from previous turn 2 message');
+  assert.strictEqual(schedReport.bubbleAt20, true);
+  assert.strictEqual(schedReport.bubbleAfterDraw, true, 'Drawing card must NOT cancel active nudge bubble');
+  assert.strictEqual(schedReport.nudgeAt30Idx, 1, '30s nudge must still fire after drawing');
+  assert.strictEqual(schedReport.afterActTurn30, null);
+  assert.strictEqual(schedReport.afterActTurn40, null);
+  assert.deepStrictEqual(schedReport.otherTimers, [null, null, null, null], 'Only 45s timer nudges for now');
+  assert.strictEqual(schedReport.botNudge, null);
+  assert.strictEqual(schedReport.reConnAt33, null);
+  assert.strictEqual(schedReport.reConnAt38, null);
+  assert.strictEqual(schedReport.reConn40Tmpl, tmpls[2], 'Reconnect at 33s shows only 40s nudge matching other client');
+  console.log('PASS: 45s 3-step schedule (20/30/40s), draw persistence, turn-end cancel, 20/30/60/0 silence, bot guard, 33s reconnect, and multi-client determinism!');
+
+  await sPage.close();
   await browser.close();
 })();

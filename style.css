@@ -460,12 +460,26 @@ body.immersive-mode .table-top-left .table-mode-meta {
   pointer-events: none;
   z-index: 2;
 }
+.table-dealer-anchor::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, -50%);
+  width: 145%;
+  height: 120%;
+  background: radial-gradient(ellipse at center, rgba(212, 163, 67, 0.14) 0%, rgba(72, 34, 14, 0.24) 44%, transparent 72%);
+  pointer-events: none;
+  z-index: -1;
+}
 .table-dealer-img {
   width: auto;
   height: clamp(66px, 19vh, 150px);
   max-width: 170px;
   display: block;
-  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.55));
+  filter: brightness(0.92) contrast(1.03) saturate(0.98) drop-shadow(0 8px 18px rgba(0, 0, 0, 0.78));
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 76%, rgba(0, 0, 0, 0.7) 90%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 76%, rgba(0, 0, 0, 0.7) 90%, transparent 100%);
 }
 .dealer-tip-badge {
   position: absolute;

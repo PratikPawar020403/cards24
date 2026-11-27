@@ -282,17 +282,16 @@
   var dragIds = null, drag = null, didRealDrag = false, lastBuzz = -1;
   var pointerIsDown = false, deferredRender = false, activePointer = null, lastTapHandledAt = 0;
   var pendingBots = 0, dropBarEl = null, justGroupedIdx = -1;
-  var nudgeState = { active: null, outTimer: null, hideTimer: null, consumed: {}, lastMsgByRoom: {}, lastTrackKey: '', sessionJoinedAt: Date.now(), lastSkippedReason: null };
+  var nudgeState = { active: null, outTimer: null, hideTimer: null, consumed: {}, lastMsgByRoom: {}, turnBeforeMsg: {}, lastTrackKey: '', sessionJoinedAt: Date.now(), wasHidden: false, lastSkippedReason: null };
   var reduced = false; try { reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { reduced = false; }
 
-  var NUDGE_ELAPSED_MS = { 20: 15000, 30: 20000, 45: 30000, 60: 40000 };
+  // Per-timer nudge schedule (seconds elapsed in the turn). Empty array disables nudges for that timer.
+  var NUDGE_SCHEDULE = { 45: [20, 30, 40], 20: [], 30: [], 60: [], 0: [] };
   function computeNudgeDue(secs, nudgeIdx) {
     secs = secs == null ? 45 : +secs;
-    if (secs === 0) return (Math.max(0, nudgeIdx | 0) + 1) * 30000;
-    if ((nudgeIdx | 0) > 0) return null;
-    if (NUDGE_ELAPSED_MS[secs] != null) return NUDGE_ELAPSED_MS[secs];
-    if (secs > 0) return Math.round(secs * 1000 * 2 / 3);
-    return null;
+    var sched = NUDGE_SCHEDULE[secs];
+    if (!Array.isArray(sched) || (nudgeIdx | 0) < 0 || (nudgeIdx | 0) >= sched.length) return null;
+    return sched[nudgeIdx | 0] * 1000;
   }
   function hashNudgeSeed(str) {
     var h = 2166136261 >>> 0;
@@ -311,19 +310,36 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
-  function pickNudgeTemplate(messages, roomCode, round, turnN, nudgeIdx, lastMsgByRoom) {
+  function pickSingleDeterministic(pool, roomCode, round, turnN, idxInTurn, forbidden) {
+    var rng = mulberry32(hashNudgeSeed(String(roomCode || '') + '|' + round + '|' + turnN + '|' + idxInTurn));
+    var start = Math.floor(rng() * pool.length);
+    for (var step = 0; step < pool.length; step++) {
+      var cand = pool[(start + step) % pool.length];
+      if (!forbidden[cand]) return cand;
+    }
+    return pool[start];
+  }
+  function pickNudgeTemplate(messages, roomCode, round, turnN, nudgeIdx, lastMsgByRoom, turnBeforeMsg) {
     var pool = Array.isArray(messages) ? messages : [];
     if (!pool.length) return '';
-    var rng = mulberry32(hashNudgeSeed(String(roomCode || '') + '|' + round + '|' + turnN + '|' + nudgeIdx));
-    var idx = Math.floor(rng() * pool.length);
-    var prev = lastMsgByRoom && roomCode ? lastMsgByRoom[roomCode] : null;
-    if (pool.length > 1 && pool[idx] === prev) idx = (idx + 1) % pool.length;
-    return pool[idx];
+    var turnKey = String(roomCode || '') + ':' + round + ':' + turnN;
+    var beforeThisTurn = (turnBeforeMsg && turnBeforeMsg[turnKey] !== undefined)
+      ? turnBeforeMsg[turnKey]
+      : (lastMsgByRoom && roomCode ? lastMsgByRoom[roomCode] : null);
+
+    var forbidden = {};
+    if (beforeThisTurn) forbidden[beforeThisTurn] = true;
+    var chosen = '';
+    for (var k = 0; k <= nudgeIdx; k++) {
+      chosen = pickSingleDeterministic(pool, roomCode, round, turnN, k, forbidden);
+      if (pool.length > 1) forbidden[chosen] = true;
+    }
+    return chosen;
   }
   function evalDealerNudge(params) {
     var now = params.now, st = params.S, rm = params.room, pls = params.players || {};
     var dealEnd = params.dealUntil || 0, joinedAt = params.sessionJoinedAt || 0;
-    var consumed = params.consumed || {}, lastMap = params.lastMsgByRoom || {};
+    var consumed = params.consumed || {}, lastMap = params.lastMsgByRoom || {}, turnBefore = params.turnBeforeMsg || {};
     var msgs = params.messages || (typeof window !== 'undefined' ? window.RummyNudgeMessages : null);
     if (!rm || rm.nudges === false) return null;
     if (!st || st.phase !== 'play' || !st.turn || !st.turnAt) return null;
@@ -332,21 +348,24 @@
     if (!p || p.bot) return null;
     if (st.status && st.status[st.turn] !== 'active') return null;
 
+    var secs = rm.turnSecs == null ? 45 : +rm.turnSecs;
+    var sched = NUDGE_SCHEDULE[secs];
+    if (!Array.isArray(sched) || !sched.length) return null;
+
     var turnStart = Math.max(st.turnAt, dealEnd);
     var elapsed = now - turnStart;
     if (elapsed < 0) return null;
 
-    var secs = rm.turnSecs == null ? 45 : +rm.turnSecs;
-    var nudgeIdx = 0;
-    var offsetMs = null;
-    if (secs === 0) {
-      nudgeIdx = Math.floor(elapsed / 30000) - 1;
-      if (nudgeIdx < 0) return null;
-      offsetMs = computeNudgeDue(0, nudgeIdx);
-    } else {
-      offsetMs = computeNudgeDue(secs, 0);
+    // Pick the latest scheduled milestone that has elapsed
+    var nudgeIdx = -1, offsetMs = null;
+    for (var i = sched.length - 1; i >= 0; i--) {
+      if (elapsed >= sched[i] * 1000) {
+        nudgeIdx = i;
+        offsetMs = sched[i] * 1000;
+        break;
+      }
     }
-    if (offsetMs == null) return null;
+    if (nudgeIdx < 0 || offsetMs == null) return null;
 
     var fireAt = turnStart + offsetMs;
     if (now < fireAt) return null;
@@ -356,12 +375,13 @@
     var key = (rm.code || '') + ':' + st.round + ':' + st.turnN + ':' + st.turn + ':' + nudgeIdx;
     if (consumed[key]) return null;
 
-    var tmpl = pickNudgeTemplate(msgs, rm.code, st.round, st.turnN, nudgeIdx, lastMap);
+    var tmpl = pickNudgeTemplate(msgs, rm.code, st.round, st.turnN, nudgeIdx, lastMap, turnBefore);
     if (!tmpl) return null;
     var rawName = ((p.name || 'Player') + '').replace(/\s*\(bot\)/i, '').trim() || 'Player';
     var text = tmpl.replace(/\{name\}/g, rawName);
     return {
       key: key,
+      turnSeedKey: (rm.code || '') + ':' + st.round + ':' + st.turnN,
       roomCode: rm.code || '',
       nudgeIdx: nudgeIdx,
       fireAt: fireAt,
@@ -798,6 +818,7 @@
   async function enterRoom(c) {
     code = c; lsSet('rr-room', c);
     nudgeState.consumed = {};
+    nudgeState.turnBeforeMsg = {};
     nudgeState.sessionJoinedAt = Date.now();
     cancelNudgeBubble(true);
     try { history.replaceState(null, '', '#r-' + c); } catch (e) { /* hash is optional */ }
@@ -826,7 +847,19 @@
   }
   var tick = null;
   function beat() { if (code && me.uid) { try { db.doc('rooms/' + code + '/players/' + me.uid).update({ seen: Date.now() }).catch(function () { /* left the room */ }); } catch (e) { /* ignore */ } } }
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) { stopTitleFlash(); beat(); if (code && room) renderRoom(); } });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      nudgeState.wasHidden = true;
+    } else {
+      if (nudgeState.wasHidden) {
+        nudgeState.wasHidden = false;
+        nudgeState.sessionJoinedAt = Date.now();
+      }
+      stopTitleFlash();
+      beat();
+      if (code && room) renderRoom();
+    }
+  });
   function netBanner(off) {
     var el = document.getElementById('net');
     if (off && !el) { el = document.createElement('div'); el.id = 'net'; el.className = 'toast'; el.textContent = 'You are offline. Your seat is kept, and the game resumes when you reconnect.'; document.body.appendChild(el); }
@@ -924,7 +957,7 @@
     try {
       var pre = opts.skipFly ? null : captureFor(a), prev = S, next = L.apply(S, Object.assign({ uid: me.uid }, a), Date.now());
       S = next; confirmDrop = false;
-      cancelNudgeBubble(true);
+      if (a.type !== 'drawStock' && a.type !== 'drawDiscard') cancelNudgeBubble(true);
       if (a.type === 'drawStock' || a.type === 'drawDiscard') {
         var nh = next.hands[me.uid] || [];
         lastDrawnId = nh.length ? nh[nh.length - 1] : null;
@@ -948,7 +981,7 @@
     try {
       var prev = S, next = L.apply(S, Object.assign({ uid: uid }, a), Date.now());
       S = next;
-      cancelNudgeBubble(true);
+      if (a.type !== 'drawStock' && a.type !== 'drawDiscard') cancelNudgeBubble(true);
       renderRoom();
       enqueue(function () { return commit(next, prev, true); });
     } catch (e) { /* stale bot/timeout move, ignore */ }
@@ -2241,6 +2274,9 @@
     cancelNudgeBubble(true);
     clearTimeout(bubbleTimer);
     dealerBubble = null;
+    if (res.turnSeedKey && nudgeState.turnBeforeMsg[res.turnSeedKey] === undefined) {
+      nudgeState.turnBeforeMsg[res.turnSeedKey] = res.roomCode ? (nudgeState.lastMsgByRoom[res.roomCode] || null) : null;
+    }
     nudgeState.consumed[res.key] = true;
     if (res.roomCode && res.template) nudgeState.lastMsgByRoom[res.roomCode] = res.template;
     var stayMs = 3500;
@@ -2266,6 +2302,7 @@
     return true;
   }
   function checkSlowPlayerNudge(now) {
+    if (room && room.nudges === false) { cancelNudgeBubble(true); return null; }
     var msgs = typeof window !== 'undefined' ? window.RummyNudgeMessages : null;
     var res = evalDealerNudge({
       now: now == null ? Date.now() : now,
@@ -2277,6 +2314,7 @@
       sessionJoinedAt: nudgeState.sessionJoinedAt,
       consumed: nudgeState.consumed,
       lastMsgByRoom: nudgeState.lastMsgByRoom,
+      turnBeforeMsg: nudgeState.turnBeforeMsg,
       messages: msgs
     });
     if (!res) return null;
@@ -3318,6 +3356,7 @@
     renderTable: renderTable,
     fitHand: fitHand,
     startDeal: startDeal,
+    NUDGE_SCHEDULE: NUDGE_SCHEDULE,
     computeNudgeDue: computeNudgeDue,
     evalDealerNudge: evalDealerNudge,
     checkSlowPlayerNudge: checkSlowPlayerNudge,
