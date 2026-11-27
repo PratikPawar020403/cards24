@@ -1367,7 +1367,7 @@ body.immersive-mode .table-top-left .table-mode-meta {
   .table-seat.slot-RM { left: 86%; top: 35.5%; }
   .table-seat.slot-TL { left: 30.5%; top: 13%; }
   .table-seat.slot-TL2 { left: 40%; top: 12%; }
-  .table-seat.slot-TR { left: 70%; top: 13%; }
+  .table-seat.slot-TR { left: 75%; top: 13%; }
   .table-seat.slot-TL .seat-name-wrap,
   .table-seat.slot-TL2 .seat-name-wrap,
   .table-seat.slot-TR .seat-name-wrap {
@@ -3219,14 +3219,16 @@ body.immersive-mode .table-top-left .table-mode-meta {
   line-height: 1.35;
 }
 
-/* Settings Bar: Turn Timer & Felt Theme */
+/* Settings Bar: Turn Timer, Dealer Nudges & Felt Theme */
 .lobby-settings-bar {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 4px;
 }
 .lobby-field {
-  flex: 1;
+  flex: 1 1 112px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -4191,4 +4193,101 @@ button,
 [data-a],
 .card {
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Dealer Speech / Nudge Bubble */
+.table-dealer-anchor .dealer-bubble {
+  position: absolute;
+  z-index: 20;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 220px;
+  min-width: 90px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(27, 18, 40, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  color: #f2eefa;
+  font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.28;
+  letter-spacing: 0.01em;
+  text-align: left;
+  white-space: normal;
+  word-wrap: break-word;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 200ms ease-out;
+}
+.table-dealer-anchor .dealer-bubble.compact {
+  max-width: 186px;
+  padding: 5px 9px;
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+.table-dealer-anchor .dealer-bubble.ultra-compact {
+  max-width: 118px;
+  min-width: 72px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  line-height: 1.18;
+}
+.table-dealer-anchor .dealer-bubble::before,
+.table-dealer-anchor .dealer-bubble::after {
+  content: '';
+  position: absolute;
+  top: var(--tail-top, 12px);
+  width: 0;
+  height: 0;
+  border-style: solid;
+  pointer-events: none;
+}
+.table-dealer-anchor .dealer-bubble[data-side="right"]::before {
+  left: -7px;
+  border-width: 5px 7px 5px 0;
+  border-color: transparent rgba(255, 255, 255, 0.18) transparent transparent;
+}
+.table-dealer-anchor .dealer-bubble[data-side="right"]::after {
+  left: -6px;
+  border-width: 5px 6px 5px 0;
+  border-color: transparent rgba(27, 18, 40, 0.92) transparent transparent;
+}
+.table-dealer-anchor .dealer-bubble[data-side="left"]::before {
+  right: -7px;
+  border-width: 5px 0 5px 7px;
+  border-color: transparent transparent transparent rgba(255, 255, 255, 0.18);
+}
+.table-dealer-anchor .dealer-bubble[data-side="left"]::after {
+  right: -6px;
+  border-width: 5px 0 5px 6px;
+  border-color: transparent transparent transparent rgba(27, 18, 40, 0.92);
+}
+@keyframes dealerBubblePopRight {
+  from { opacity: 0; transform: translateX(-4px) scale(0.95); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes dealerBubblePopLeft {
+  from { opacity: 0; transform: translateX(4px) scale(0.95); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+.table-dealer-anchor .dealer-bubble.entering[data-side="right"] {
+  animation: dealerBubblePopRight 150ms ease-out both;
+}
+.table-dealer-anchor .dealer-bubble.entering[data-side="left"] {
+  animation: dealerBubblePopLeft 150ms ease-out both;
+}
+.table-dealer-anchor .dealer-bubble.leaving {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes dealerBubblePopFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  .table-dealer-anchor .dealer-bubble.entering[data-side="right"],
+  .table-dealer-anchor .dealer-bubble.entering[data-side="left"] {
+    animation: dealerBubblePopFade 150ms ease-out both;
+  }
 }
