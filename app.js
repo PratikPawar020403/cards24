@@ -286,7 +286,7 @@
   var reduced = false; try { reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { reduced = false; }
 
   // Per-timer nudge schedule (seconds elapsed in the turn). Empty array disables nudges for that timer.
-  var NUDGE_SCHEDULE = { 45: [20, 30, 40], 20: [], 30: [], 60: [], 0: [] };
+  var NUDGE_SCHEDULE = { 45: [15, 30, 40], 20: [], 30: [], 60: [], 0: [] };
   function computeNudgeDue(secs, nudgeIdx) {
     secs = secs == null ? 45 : +secs;
     var sched = NUDGE_SCHEDULE[secs];
