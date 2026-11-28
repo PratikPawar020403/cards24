@@ -1855,6 +1855,7 @@
         topRightHTML +
         dealerHTML +
         '<div class="table-stadium-wrap">' +
+          '<div class="dealer-name-pill">DEALER</div>' +
           '<div class="table-felt-oval royal-table" data-felt="' + felt + '">' +
             statusBannerHTML +
             pilesHTML +
@@ -2098,6 +2099,7 @@
       '.table-top-right',
       '.top-maroon-btn',
       '.status-banner-text',
+      '.dealer-name-pill',
       '.table-center-row .pile',
       '.finish-pile',
       '.table-quick-rail',

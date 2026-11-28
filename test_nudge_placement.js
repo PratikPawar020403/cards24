@@ -109,6 +109,7 @@ fs.mkdirSync(SHOTS_DIR, { recursive: true });
             '.table-top-right',
             '.top-maroon-btn',
             '.status-banner-text',
+            '.dealer-name-pill',
             '.table-center-row .pile',
             '.finish-pile',
             '.table-quick-rail',
@@ -149,7 +150,7 @@ fs.mkdirSync(SHOTS_DIR, { recursive: true });
           status: ok ? 'PASS' : `FAIL (${JSON.stringify(res.overlaps)})`
         });
 
-        if (pc === 6 && (vp.label === '640x270' || vp.label === '844x390')) {
+        if (pc === 6 && (vp.label === '640x270' || vp.label === '844x390' || (vp.label === '1376x768' && c.key === 'short'))) {
           await page.waitForTimeout(180);
           await page.screenshot({ path: path.join(SHOTS_DIR, `placement_${vp.label}_6p_${c.key}.png`) });
         }
