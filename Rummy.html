@@ -463,7 +463,9 @@ body.immersive-mode .table-top-left .table-mode-meta {
   display: flex;
   flex-direction: column;
   align-items: center;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   z-index: 2;
 }
 .table-dealer-img {
@@ -472,6 +474,14 @@ body.immersive-mode .table-top-left .table-mode-meta {
   max-width: 190px;
   display: block;
   filter: brightness(0.92) contrast(1.03) saturate(0.98) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.72));
+  transition: transform 160ms ease, filter 160ms ease;
+}
+.table-dealer-anchor:hover .table-dealer-img {
+  filter: brightness(1.02) contrast(1.05) drop-shadow(0 4px 14px rgba(229, 185, 92, 0.4));
+  transform: scale(1.02);
+}
+.table-dealer-anchor:active .table-dealer-img {
+  transform: scale(0.97);
 }
 .dealer-name-pill {
   position: absolute;
@@ -4586,6 +4596,175 @@ button,
   font-weight: 700;
 }
 
+/* Dealer Quick Chat Radial Menu */
+.quickchat-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 48;
+  background: rgba(8, 4, 12, 0.52);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  -webkit-tap-highlight-color: transparent;
+}
+.quickchat-wheel {
+  --qc-size: clamp(276px, min(82vw, 76vh), 356px);
+  position: fixed;
+  left: 50%;
+  top: clamp(148px, 44%, calc(100% - 154px));
+  width: var(--qc-size);
+  height: var(--qc-size);
+  transform: translate(-50%, -50%);
+  z-index: 49;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  animation: quickchatIn 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes quickchatIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.82);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+.qc-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 14px 32px rgba(0, 0, 0, 0.75));
+}
+.qc-outer-halo {
+  fill: rgba(14, 10, 18, 0.28);
+  stroke: rgba(229, 185, 92, 0.22);
+  stroke-width: 1;
+  pointer-events: none;
+}
+.qc-wedge {
+  cursor: pointer;
+  outline: none;
+}
+.qc-wedge-bg {
+  fill: rgba(16, 12, 22, 0.94);
+  stroke: rgba(229, 185, 92, 0.54);
+  stroke-width: 1.5;
+  transition: fill 130ms ease, stroke 130ms ease, stroke-width 130ms ease, filter 130ms ease;
+}
+.qc-wedge:hover .qc-wedge-bg,
+.qc-wedge:focus-visible .qc-wedge-bg {
+  fill: rgba(92, 22, 38, 0.94);
+  stroke: #f6d587;
+  stroke-width: 2.2;
+  filter: drop-shadow(0 0 10px rgba(245, 212, 136, 0.55));
+}
+.qc-wedge:active .qc-wedge-bg {
+  fill: rgba(124, 30, 50, 0.96);
+  stroke: #ffe5a3;
+  stroke-width: 2.4;
+}
+.qc-wedge-txt {
+  fill: #f7ebd2;
+  font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+}
+.qc-wedge:hover .qc-wedge-txt,
+.qc-wedge:focus-visible .qc-wedge-txt {
+  fill: #fff7e2;
+}
+.qc-wedge-icon {
+  font-size: 16px;
+  pointer-events: none;
+}
+.qc-center-medallion {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 35.5%;
+  height: 35.5%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #651729 0%, #2b0812 72%, #150307 100%);
+  border: 2.5px solid #e5b95c;
+  box-shadow:
+    0 0 0 3px rgba(20, 10, 14, 0.85),
+    0 0 22px rgba(229, 185, 92, 0.45),
+    inset 0 2px 10px rgba(255, 216, 138, 0.25);
+  overflow: hidden;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+.qc-center-medallion:hover {
+  transform: translate(-50%, -50%) scale(1.03);
+  box-shadow:
+    0 0 0 3px rgba(20, 10, 14, 0.85),
+    0 0 26px rgba(245, 212, 136, 0.65),
+    inset 0 2px 10px rgba(255, 216, 138, 0.35);
+}
+.qc-dealer-img {
+  width: 96%;
+  height: 96%;
+  object-fit: cover;
+  object-position: top center;
+  pointer-events: none;
+}
+.qc-close-btn {
+  position: absolute;
+  left: 50%;
+  top: 68.5%;
+  transform: translate(-50%, -50%);
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #3a1420 0%, #16070d 100%);
+  border: 1.5px solid #e5b95c;
+  color: #f5d488;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.78);
+  transition: transform 120ms ease, background 120ms ease, color 120ms ease;
+  z-index: 2;
+}
+.qc-close-btn:hover {
+  transform: translate(-50%, -50%) scale(1.1);
+  background: radial-gradient(circle at 40% 35%, #651b2c 0%, #2a0912 100%);
+  color: #fff3d1;
+}
+.qc-close-btn:active {
+  transform: translate(-50%, -50%) scale(0.94);
+}
+@media (max-height: 450px) {
+  .quickchat-wheel {
+    --qc-size: clamp(248px, 78vh, 308px);
+    top: 48%;
+  }
+  .qc-close-btn {
+    width: 26px;
+    height: 26px;
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quickchat-wheel {
+    animation: none;
+  }
+}
+
 /* ==========================================================================
    Cards24 Clean High-Contrast Playing Card Stylesheet (CSS)
    Visual language: Crisp laminated white card face, clean DM Sans / Inter
@@ -6598,6 +6777,8 @@ button,
 
   async function enterRoom(c) {
     code = c; lsSet('rr-room', c);
+    seenReact = {};
+    reactOpen = false;
     nudgeState.consumed = {};
     nudgeState.turnBeforeMsg = {};
     nudgeState.sessionJoinedAt = Date.now();
@@ -6614,7 +6795,17 @@ button,
       var m = {}, sigObj = {}; s.docs.forEach(function (d) { var v = d.data(); m[d.id] = v; var c = Object.assign({}, v); delete c.seen; sigObj[d.id] = c; });
       players = m;
       pendingBots = 0;
-      Object.keys(m).forEach(function (u) { var r = m[u].react; if (r && r.t !== seenReact[u]) { if (seenReact[u] !== undefined) floatEmoji(r.e, u); seenReact[u] = r.t; } });
+      Object.keys(m).forEach(function (u) {
+        var r = m[u].react;
+        if (seenReact[u] === undefined) {
+          seenReact[u] = r ? r.t : 0;
+          return;
+        }
+        if (r && r.t && r.t !== seenReact[u]) {
+          seenReact[u] = r.t;
+          floatEmoji(r.e, u);
+        }
+      });
       var sig = JSON.stringify(sigObj);
       if (sig !== playersSig) { playersSig = sig; scheduleRenderRoom(); }
     }));
@@ -6767,16 +6958,78 @@ button,
       enqueue(function () { return commit(next, prev, true); });
     } catch (e) { /* stale bot/timeout move, ignore */ }
   }
+  var QUICK_CHAT_MESSAGES = [
+    { text: 'jaldi khel', lines: ['jaldi', 'khel'], icon: '⚡' },
+    { text: 'so gaya kya', lines: ['so gaya', 'kya'], icon: '😴' },
+    { text: 'tumse na ho payega', lines: ['tumse na', 'ho payega'], icon: '😜' },
+    { text: 'loveday ❤️', lines: ['loveday'], icon: '❤️' },
+    { text: 'abe saal', lines: ['abe', 'saal'], icon: '😤' },
+    { text: 'aur kitne der', lines: ['aur kitne', 'der'], icon: '⏳' },
+    { text: 'BC', lines: ['BC'], icon: '🔥' },
+    { text: 'MC', lines: ['MC'], icon: '💥' }
+  ];
+  var lastReactSentAt = 0;
+  function qcSectorPath(cx, cy, rIn, rOut, degStart, degEnd) {
+    var rad = Math.PI / 180;
+    var a1 = degStart * rad, a2 = degEnd * rad;
+    var x1o = cx + rOut * Math.cos(a1), y1o = cy + rOut * Math.sin(a1);
+    var x2o = cx + rOut * Math.cos(a2), y2o = cy + rOut * Math.sin(a2);
+    var x2i = cx + rIn * Math.cos(a2), y2i = cy + rIn * Math.sin(a2);
+    var x1i = cx + rIn * Math.cos(a1), y1i = cy + rIn * Math.sin(a1);
+    return 'M' + x1o.toFixed(2) + ' ' + y1o.toFixed(2) +
+      ' A' + rOut + ' ' + rOut + ' 0 0 1 ' + x2o.toFixed(2) + ' ' + y2o.toFixed(2) +
+      ' L' + x2i.toFixed(2) + ' ' + y2i.toFixed(2) +
+      ' A' + rIn + ' ' + rIn + ' 0 0 0 ' + x1i.toFixed(2) + ' ' + y1i.toFixed(2) + ' Z';
+  }
+  function quickChatHTML() {
+    var cx = 180, cy = 180, rIn = 74, rOut = 172, rMid = 126;
+    var wedges = QUICK_CHAT_MESSAGES.map(function (item, idx) {
+      var centerDeg = -90 + idx * 45;
+      var d = qcSectorPath(cx, cy, rIn, rOut, centerDeg - 20.4, centerDeg + 20.4);
+      var rad = centerDeg * (Math.PI / 180);
+      var tx = cx + rMid * Math.cos(rad);
+      var ty = cy + rMid * Math.sin(rad);
+      var twoLines = item.lines.length > 1;
+      var line1Y = twoLines ? (ty - 14) : (ty - 6);
+      var line2Y = ty + 2;
+      var iconY = twoLines ? (ty + 21) : (ty + 16);
+      return '<g class="qc-wedge" data-a="quickmsg" data-idx="' + idx + '" role="menuitem" aria-label="' + esc(item.text) + '">' +
+        '<path class="qc-wedge-bg" d="' + d + '"/>' +
+        '<text class="qc-wedge-txt" x="' + tx.toFixed(1) + '" y="' + line1Y.toFixed(1) + '" text-anchor="middle" dominant-baseline="central">' + esc(item.lines[0]) + '</text>' +
+        (twoLines ? '<text class="qc-wedge-txt" x="' + tx.toFixed(1) + '" y="' + line2Y.toFixed(1) + '" text-anchor="middle" dominant-baseline="central">' + esc(item.lines[1]) + '</text>' : '') +
+        '<text class="qc-wedge-icon" x="' + tx.toFixed(1) + '" y="' + iconY.toFixed(1) + '" text-anchor="middle" dominant-baseline="central">' + item.icon + '</text>' +
+      '</g>';
+    }).join('');
+    return '<div class="quickchat-backdrop" data-a="closereact" aria-hidden="true"></div>' +
+      '<div class="quickchat-wheel" id="quickchat-wheel" data-a="noop" role="menu" aria-label="Quick chat">' +
+        '<svg class="qc-svg" viewBox="0 0 360 360" aria-hidden="false">' +
+          '<circle class="qc-outer-halo" cx="180" cy="180" r="174"/>' +
+          wedges +
+        '</svg>' +
+        '<div class="qc-center-medallion" data-a="dealer" title="Close quick chat" role="button" aria-label="Close quick chat">' +
+          '<img src="dealer-lady.png" class="qc-dealer-img" alt="Dealer">' +
+        '</div>' +
+        '<button type="button" class="qc-close-btn" data-a="closereact" aria-label="Close quick chat">✕</button>' +
+      '</div>';
+  }
   function react(e) {
-    enqueue(function () { return db.doc('rooms/' + code + '/players/' + me.uid).update({ react: { e: e, t: Date.now() } }); });
-    reactOpen = false; renderRoom();
+    if (!e) return;
+    var now = Date.now();
+    if (now - lastReactSentAt < 350) return;
+    lastReactSentAt = now;
+    reactOpen = false;
+    seenReact[me.uid] = now;
+    if (code) {
+      enqueue(function () { return db.doc('rooms/' + code + '/players/' + me.uid).update({ react: { e: e, t: now } }); });
+    }
+    renderRoom();
+    floatEmoji(e, me.uid);
   }
   function floatEmoji(e, u) {
-    var el = document.createElement('div'); el.className = 'float'; el.textContent = e;
-    var seat = u && (u === me.uid ? document.querySelector('.me') : chipFor(u));
-    if (seat) { var sr = seat.getBoundingClientRect(); el.style.left = (sr.left + sr.width / 2 - 17) + 'px'; el.style.top = sr.top + 'px'; }
-    else { el.style.left = (20 + Math.random() * 60) + 'vw'; el.style.top = '55vh'; }
-    document.body.appendChild(el); setTimeout(function () { el.remove(); }, 2100);
+    if (!e) return;
+    var prefix = (u && u !== me.uid && players && players[u]) ? (pname(u) + ': ') : '';
+    dealerSay(prefix + e);
+    dealerPlay('talk', 900);
   }
 
   /* ================= host driver: bots + turn timer ================= */
@@ -7464,7 +7717,7 @@ button,
 
     /* Dealer */
     var dealerHTML =
-      '<div class="table-dealer-anchor dealer-cell" data-a="dealer">' +
+      '<div class="table-dealer-anchor dealer-cell" data-a="dealer" role="button" aria-label="Dealer quick chat" aria-expanded="' + (reactOpen ? 'true' : 'false') + '">' +
         '<img src="dealer-lady.png" class="table-dealer-img" alt="Dealer">' +
         '<div class="dealer-bubble-slot" aria-hidden="true"></div>' +
       '</div>';
@@ -7652,6 +7905,7 @@ button,
         bottomBarHTML +
       '</div>' +
       menuModalHTML +
+      (reactOpen ? quickChatHTML() : '') +
       (S.phase === 'ended' && dismissed !== S.round + ':' + (S.result.winner) ? resultHTML() : '') +
       (scoresOpen ? scoresHTML() : '') + (rulesOpen ? rulesHTML() : '') + leaveModalHTML + wrongModalHTML + iosFsModalHTML;
 
@@ -7663,7 +7917,10 @@ button,
     if (nudgeState.lastTrackKey && nudgeState.lastTrackKey !== trackKey) cancelNudgeBubble(true);
     nudgeState.lastTrackKey = trackKey;
     if (S.phase === 'play' && S.turn && S.status && S.status[S.turn] === 'active') restoreActiveBubble();
-    else cancelNudgeBubble(true);
+    else {
+      cancelNudgeBubble(true);
+      if (dealerBubble && Date.now() - dealerBubble.t < 2500) restoreActiveBubble();
+    }
 
     var tk = S.round + ':' + S.turnN + ':' + S.turn;
     if (S.phase === 'play' && mineTurn && S.stage === 'draw' && tk !== lastTurnKey) sfx('turn');
@@ -9042,6 +9299,13 @@ button,
       case 'react': reactOpen = true; renderRoom(); break;
       case 'closereact': reactOpen = false; renderRoom(); break;
       case 'emoji': react(el.dataset.e); break;
+      case 'quickmsg':
+        if (reactOpen) {
+          var qIdx = +el.dataset.idx;
+          var qItem = QUICK_CHAT_MESSAGES[qIdx];
+          if (qItem) react(qItem.text);
+        }
+        break;
       case 'deck':
         deckStyle = deckStyle === 'classic' ? 'four' : 'classic';
         lsSet('rr-deck', deckStyle);
@@ -9059,7 +9323,15 @@ button,
         renderRoom();
         break;
       case 'felt': felt = { emerald: 'crimson', crimson: 'midnight', midnight: 'emerald' }[felt]; lsSet('rr-felt', felt); renderRoom(); break;
-      case 'dealer': dealerSay(QUIPS[Math.floor(Math.random() * QUIPS.length)]); dealerPlay('clap', 900); break;
+      case 'dealer':
+        if (code && room && S && S.phase !== 'lobby') {
+          reactOpen = !reactOpen;
+          renderRoom();
+        } else {
+          dealerSay(QUIPS[Math.floor(Math.random() * QUIPS.length)]);
+          dealerPlay('clap', 900);
+        }
+        break;
       case 'mute': muted = !muted; lsSet('rr-muted', muted ? '1' : '0'); renderRoom(); break;
     }
   }
@@ -9119,6 +9391,7 @@ button,
     set players(v) { players = v; },
     get me() { return me; },
     set me(v) { me = v; },
+    get reactOpen() { return reactOpen; },
     get code() { return code; },
     set code(v) { code = v; },
     get menuOpen() { return menuOpen; },

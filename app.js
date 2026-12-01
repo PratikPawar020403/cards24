@@ -817,6 +817,8 @@
 
   async function enterRoom(c) {
     code = c; lsSet('rr-room', c);
+    seenReact = {};
+    reactOpen = false;
     nudgeState.consumed = {};
     nudgeState.turnBeforeMsg = {};
     nudgeState.sessionJoinedAt = Date.now();
@@ -833,7 +835,17 @@
       var m = {}, sigObj = {}; s.docs.forEach(function (d) { var v = d.data(); m[d.id] = v; var c = Object.assign({}, v); delete c.seen; sigObj[d.id] = c; });
       players = m;
       pendingBots = 0;
-      Object.keys(m).forEach(function (u) { var r = m[u].react; if (r && r.t !== seenReact[u]) { if (seenReact[u] !== undefined) floatEmoji(r.e, u); seenReact[u] = r.t; } });
+      Object.keys(m).forEach(function (u) {
+        var r = m[u].react;
+        if (seenReact[u] === undefined) {
+          seenReact[u] = r ? r.t : 0;
+          return;
+        }
+        if (r && r.t && r.t !== seenReact[u]) {
+          seenReact[u] = r.t;
+          floatEmoji(r.e, u);
+        }
+      });
       var sig = JSON.stringify(sigObj);
       if (sig !== playersSig) { playersSig = sig; scheduleRenderRoom(); }
     }));
@@ -986,16 +998,78 @@
       enqueue(function () { return commit(next, prev, true); });
     } catch (e) { /* stale bot/timeout move, ignore */ }
   }
+  var QUICK_CHAT_MESSAGES = [
+    { text: 'jaldi khel', lines: ['jaldi', 'khel'], icon: '⚡' },
+    { text: 'so gaya kya', lines: ['so gaya', 'kya'], icon: '😴' },
+    { text: 'tumse na ho payega', lines: ['tumse na', 'ho payega'], icon: '😜' },
+    { text: 'loveday ❤️', lines: ['loveday'], icon: '❤️' },
+    { text: 'abe saal', lines: ['abe', 'saal'], icon: '😤' },
+    { text: 'aur kitne der', lines: ['aur kitne', 'der'], icon: '⏳' },
+    { text: 'BC', lines: ['BC'], icon: '🔥' },
+    { text: 'MC', lines: ['MC'], icon: '💥' }
+  ];
+  var lastReactSentAt = 0;
+  function qcSectorPath(cx, cy, rIn, rOut, degStart, degEnd) {
+    var rad = Math.PI / 180;
+    var a1 = degStart * rad, a2 = degEnd * rad;
+    var x1o = cx + rOut * Math.cos(a1), y1o = cy + rOut * Math.sin(a1);
+    var x2o = cx + rOut * Math.cos(a2), y2o = cy + rOut * Math.sin(a2);
+    var x2i = cx + rIn * Math.cos(a2), y2i = cy + rIn * Math.sin(a2);
+    var x1i = cx + rIn * Math.cos(a1), y1i = cy + rIn * Math.sin(a1);
+    return 'M' + x1o.toFixed(2) + ' ' + y1o.toFixed(2) +
+      ' A' + rOut + ' ' + rOut + ' 0 0 1 ' + x2o.toFixed(2) + ' ' + y2o.toFixed(2) +
+      ' L' + x2i.toFixed(2) + ' ' + y2i.toFixed(2) +
+      ' A' + rIn + ' ' + rIn + ' 0 0 0 ' + x1i.toFixed(2) + ' ' + y1i.toFixed(2) + ' Z';
+  }
+  function quickChatHTML() {
+    var cx = 180, cy = 180, rIn = 74, rOut = 172, rMid = 126;
+    var wedges = QUICK_CHAT_MESSAGES.map(function (item, idx) {
+      var centerDeg = -90 + idx * 45;
+      var d = qcSectorPath(cx, cy, rIn, rOut, centerDeg - 20.4, centerDeg + 20.4);
+      var rad = centerDeg * (Math.PI / 180);
+      var tx = cx + rMid * Math.cos(rad);
+      var ty = cy + rMid * Math.sin(rad);
+      var twoLines = item.lines.length > 1;
+      var line1Y = twoLines ? (ty - 14) : (ty - 6);
+      var line2Y = ty + 2;
+      var iconY = twoLines ? (ty + 21) : (ty + 16);
+      return '<g class="qc-wedge" data-a="quickmsg" data-idx="' + idx + '" role="menuitem" aria-label="' + esc(item.text) + '">' +
+        '<path class="qc-wedge-bg" d="' + d + '"/>' +
+        '<text class="qc-wedge-txt" x="' + tx.toFixed(1) + '" y="' + line1Y.toFixed(1) + '" text-anchor="middle" dominant-baseline="central">' + esc(item.lines[0]) + '</text>' +
+        (twoLines ? '<text class="qc-wedge-txt" x="' + tx.toFixed(1) + '" y="' + line2Y.toFixed(1) + '" text-anchor="middle" dominant-baseline="central">' + esc(item.lines[1]) + '</text>' : '') +
+        '<text class="qc-wedge-icon" x="' + tx.toFixed(1) + '" y="' + iconY.toFixed(1) + '" text-anchor="middle" dominant-baseline="central">' + item.icon + '</text>' +
+      '</g>';
+    }).join('');
+    return '<div class="quickchat-backdrop" data-a="closereact" aria-hidden="true"></div>' +
+      '<div class="quickchat-wheel" id="quickchat-wheel" data-a="noop" role="menu" aria-label="Quick chat">' +
+        '<svg class="qc-svg" viewBox="0 0 360 360" aria-hidden="false">' +
+          '<circle class="qc-outer-halo" cx="180" cy="180" r="174"/>' +
+          wedges +
+        '</svg>' +
+        '<div class="qc-center-medallion" data-a="dealer" title="Close quick chat" role="button" aria-label="Close quick chat">' +
+          '<img src="dealer-lady.png" class="qc-dealer-img" alt="Dealer">' +
+        '</div>' +
+        '<button type="button" class="qc-close-btn" data-a="closereact" aria-label="Close quick chat">✕</button>' +
+      '</div>';
+  }
   function react(e) {
-    enqueue(function () { return db.doc('rooms/' + code + '/players/' + me.uid).update({ react: { e: e, t: Date.now() } }); });
-    reactOpen = false; renderRoom();
+    if (!e) return;
+    var now = Date.now();
+    if (now - lastReactSentAt < 350) return;
+    lastReactSentAt = now;
+    reactOpen = false;
+    seenReact[me.uid] = now;
+    if (code) {
+      enqueue(function () { return db.doc('rooms/' + code + '/players/' + me.uid).update({ react: { e: e, t: now } }); });
+    }
+    renderRoom();
+    floatEmoji(e, me.uid);
   }
   function floatEmoji(e, u) {
-    var el = document.createElement('div'); el.className = 'float'; el.textContent = e;
-    var seat = u && (u === me.uid ? document.querySelector('.me') : chipFor(u));
-    if (seat) { var sr = seat.getBoundingClientRect(); el.style.left = (sr.left + sr.width / 2 - 17) + 'px'; el.style.top = sr.top + 'px'; }
-    else { el.style.left = (20 + Math.random() * 60) + 'vw'; el.style.top = '55vh'; }
-    document.body.appendChild(el); setTimeout(function () { el.remove(); }, 2100);
+    if (!e) return;
+    var prefix = (u && u !== me.uid && players && players[u]) ? (pname(u) + ': ') : '';
+    dealerSay(prefix + e);
+    dealerPlay('talk', 900);
   }
 
   /* ================= host driver: bots + turn timer ================= */
@@ -1683,7 +1757,7 @@
 
     /* Dealer */
     var dealerHTML =
-      '<div class="table-dealer-anchor dealer-cell" data-a="dealer">' +
+      '<div class="table-dealer-anchor dealer-cell" data-a="dealer" role="button" aria-label="Dealer quick chat" aria-expanded="' + (reactOpen ? 'true' : 'false') + '">' +
         '<img src="dealer-lady.png" class="table-dealer-img" alt="Dealer">' +
         '<div class="dealer-bubble-slot" aria-hidden="true"></div>' +
       '</div>';
@@ -1871,6 +1945,7 @@
         bottomBarHTML +
       '</div>' +
       menuModalHTML +
+      (reactOpen ? quickChatHTML() : '') +
       (S.phase === 'ended' && dismissed !== S.round + ':' + (S.result.winner) ? resultHTML() : '') +
       (scoresOpen ? scoresHTML() : '') + (rulesOpen ? rulesHTML() : '') + leaveModalHTML + wrongModalHTML + iosFsModalHTML;
 
@@ -1882,7 +1957,10 @@
     if (nudgeState.lastTrackKey && nudgeState.lastTrackKey !== trackKey) cancelNudgeBubble(true);
     nudgeState.lastTrackKey = trackKey;
     if (S.phase === 'play' && S.turn && S.status && S.status[S.turn] === 'active') restoreActiveBubble();
-    else cancelNudgeBubble(true);
+    else {
+      cancelNudgeBubble(true);
+      if (dealerBubble && Date.now() - dealerBubble.t < 2500) restoreActiveBubble();
+    }
 
     var tk = S.round + ':' + S.turnN + ':' + S.turn;
     if (S.phase === 'play' && mineTurn && S.stage === 'draw' && tk !== lastTurnKey) sfx('turn');
@@ -3261,6 +3339,13 @@
       case 'react': reactOpen = true; renderRoom(); break;
       case 'closereact': reactOpen = false; renderRoom(); break;
       case 'emoji': react(el.dataset.e); break;
+      case 'quickmsg':
+        if (reactOpen) {
+          var qIdx = +el.dataset.idx;
+          var qItem = QUICK_CHAT_MESSAGES[qIdx];
+          if (qItem) react(qItem.text);
+        }
+        break;
       case 'deck':
         deckStyle = deckStyle === 'classic' ? 'four' : 'classic';
         lsSet('rr-deck', deckStyle);
@@ -3278,7 +3363,15 @@
         renderRoom();
         break;
       case 'felt': felt = { emerald: 'crimson', crimson: 'midnight', midnight: 'emerald' }[felt]; lsSet('rr-felt', felt); renderRoom(); break;
-      case 'dealer': dealerSay(QUIPS[Math.floor(Math.random() * QUIPS.length)]); dealerPlay('clap', 900); break;
+      case 'dealer':
+        if (code && room && S && S.phase !== 'lobby') {
+          reactOpen = !reactOpen;
+          renderRoom();
+        } else {
+          dealerSay(QUIPS[Math.floor(Math.random() * QUIPS.length)]);
+          dealerPlay('clap', 900);
+        }
+        break;
       case 'mute': muted = !muted; lsSet('rr-muted', muted ? '1' : '0'); renderRoom(); break;
     }
   }
@@ -3338,6 +3431,7 @@
     set players(v) { players = v; },
     get me() { return me; },
     set me(v) { me = v; },
+    get reactOpen() { return reactOpen; },
     get code() { return code; },
     set code(v) { code = v; },
     get menuOpen() { return menuOpen; },
