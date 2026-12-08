@@ -270,16 +270,68 @@
     S.discard = [top];
   }
 
+  function scoreGroups(hand, wild, rawGroups) {
+    if (!Array.isArray(rawGroups) || !rawGroups.length) {
+      var opt = solve(hand || [], wild);
+      return {
+        penalty: opt.penalty,
+        groups: (opt.groups || []).map(function (g) { return g.ids; }),
+        leftover: opt.leftover || []
+      };
+    }
+    var have = {};
+    (hand || []).forEach(function (id) { have[id] = 1; });
+    var seen = {}, clean = [];
+    rawGroups.forEach(function (g) {
+      if (!Array.isArray(g)) return;
+      var ids = [];
+      g.forEach(function (id) {
+        if (have[id] && !seen[id]) { seen[id] = 1; ids.push(id); }
+      });
+      if (ids.length) clean.push(ids);
+    });
+    (hand || []).forEach(function (id) {
+      if (!seen[id]) { seen[id] = 1; clean.push([id]); }
+    });
+    var pure = 0, seqs = 0;
+    var classified = clean.map(function (g) {
+      var t = g.length >= 3 ? classify(g, wild) : 0;
+      if (t === 3) pure++;
+      if (t >= 2) seqs++;
+      return { g: g, t: t };
+    });
+    var ok = pure >= 1 && seqs >= 2;
+    var groups = [], leftover = [], dead = 0;
+    classified.forEach(function (x) {
+      var counts = x.t === 3 || x.t === 2 || (x.t === 1 && ok);
+      if (counts) {
+        groups.push(x.g);
+      } else {
+        x.g.forEach(function (id) {
+          leftover.push(id);
+          dead += pts(id, wild);
+        });
+      }
+    });
+    return { penalty: Math.min(80, dead), groups: groups, leftover: leftover };
+  }
+
   function endRound(S, winner, groupsOverride) {
     var points = {}, groups = {}, totals = clone(S.baseTotals || {});
     S.order.forEach(function (u) {
       if (u === winner) {
         points[u] = 0;
         var w = groupsOverride || solve(S.hands[u], S.wild);
-        groups[u] = { groups: (w.groups || []).map(function (g) { return g.ids; }), leftover: w.leftover || [] };
+        groups[u] = w.groups && w.groups.length && Array.isArray(w.groups[0])
+          ? { groups: w.groups, leftover: w.leftover || [] }
+          : { groups: (w.groups || []).map(function (g) { return g.ids; }), leftover: w.leftover || [] };
       } else if (S.status[u] === 'dropped') {
         points[u] = S.dropPts[u];
         groups[u] = null;
+      } else if (S.meldSubmitted && S.meldSubmitted[u]) {
+        var sub = S.meldSubmitted[u];
+        points[u] = sub.penalty;
+        groups[u] = { groups: sub.groups || [], leftover: sub.leftover || [] };
       } else {
         var r = solve(S.hands[u], S.wild);
         points[u] = r.penalty;
@@ -350,9 +402,45 @@
   /* Apply one player action; returns the next state or throws. */
   function apply(state, act, now) {
     var S = clone(state), u = act.uid;
-    if (S.phase !== 'play') throw new Error('This deal is over.');
+    if (S.phase !== 'play' && S.phase !== 'meld') throw new Error('This deal is over.');
     var hand = S.hands[u];
     now = now || 0;
+
+    if (S.phase === 'meld') {
+      if (act.type === 'submitMeld') {
+        if (S.status[u] !== 'active' || u === S.winner) return S;
+        S.meldSubmitted = S.meldSubmitted || {};
+        S.meldSubmitted[u] = scoreGroups(S.hands[u] || [], S.wild, act.groups);
+        var allDone = S.order.every(function (x) {
+          return x === S.winner || S.status[x] !== 'active' || !!S.meldSubmitted[x];
+        });
+        if (allDone) return endRound(S, S.winner, S.meldSubmitted[S.winner]);
+        return S;
+      }
+      if (act.type === 'finishMeld') {
+        S.meldSubmitted = S.meldSubmitted || {};
+        S.order.forEach(function (x) {
+          if (x !== S.winner && S.status[x] === 'active' && !S.meldSubmitted[x]) {
+            S.meldSubmitted[x] = scoreGroups(S.hands[x] || [], S.wild, null);
+          }
+        });
+        return endRound(S, S.winner, S.meldSubmitted[S.winner]);
+      }
+      if (act.type === 'leave') {
+        if (S.status[u] !== 'active') return S;
+        S.status[u] = 'dropped';
+        S.dropPts[u] = S.draws[u] === 0 ? 20 : 40;
+        S.discard = (hand || []).concat(S.discard);
+        S.hands[u] = [];
+        pushLog(S, { u: u, a: 'leave' });
+        var allDoneAfterLeave = S.order.every(function (x) {
+          return x === S.winner || S.status[x] !== 'active' || (S.meldSubmitted && S.meldSubmitted[x]);
+        });
+        if (allDoneAfterLeave) return endRound(S, S.winner, S.meldSubmitted && S.meldSubmitted[S.winner]);
+        return S;
+      }
+      throw new Error('Card arrangement phase in progress.');
+    }
 
     if (act.type === 'auto') {
       if (S.status[u] !== 'active' || S.turn !== u) throw new Error('Not this player\'s turn.');
@@ -460,6 +548,19 @@
         S.hands[u] = rest;
         S.wrongDeclaration = null;
         pushLog(S, { u: u, a: 'declare', c: act.card });
+        var otherActives = S.order.filter(function (x) { return x !== u && S.status[x] === 'active'; });
+        if (otherActives.length > 0) {
+          S.phase = 'meld';
+          S.winner = u;
+          S.meldAt = now;
+          S.meldSubmitted = {};
+          S.meldSubmitted[u] = {
+            groups: (r.groups || []).map(function (g) { return g.ids; }),
+            leftover: r.leftover || [],
+            penalty: 0
+          };
+          return S;
+        }
         return endRound(S, u, r);
       } else {
         // Wrong declaration! 80 points penalty
@@ -541,7 +642,7 @@
 
   var API = {
     SUIT_SYM: SUIT_SYM, RANK_LBL: RANK_LBL, INFO: INFO, MODES: MODES,
-    pts: pts, classify: classify, analyze: analyze, best: best, solve: solve, evalDiscards: evalDiscards,
+    pts: pts, classify: classify, analyze: analyze, best: best, solve: solve, evalDiscards: evalDiscards, scoreGroups: scoreGroups,
     newDeal: newDeal, apply: apply, botMove: botMove, activeList: activeList, shuffle: shuffle, clone: clone
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

@@ -1087,8 +1087,40 @@
   function onTick() {
     if (room && ++hkN % 10 === 0) housekeeping();
     var tEl = document.getElementById('timer');
-    if (!S || S.phase !== 'play' || !room) { if (tEl) tEl.textContent = '--:--'; cancelNudgeBubble(true); return; }
-    var secs = room.turnSecs == null ? 45 : room.turnSecs, due = Math.max(S.turnAt, dealUntil) + secs * 1000;
+    if (!S || (S.phase !== 'play' && S.phase !== 'meld') || !room) { if (tEl) tEl.textContent = '--:--'; cancelNudgeBubble(true); return; }
+    var secs = room.turnSecs == null ? 45 : room.turnSecs;
+    if (S.phase === 'meld') {
+      cancelNudgeBubble(true);
+      var mDue = (S.meldAt || Date.now()) + secs * 1000;
+      var mLeft = secs ? Math.max(0, Math.ceil((mDue - Date.now()) / 1000)) : null;
+      if (tEl) {
+        if (mLeft === null) tEl.textContent = '--:--';
+        else {
+          var mm = Math.floor(mLeft / 60), ss = mLeft % 60;
+          tEl.textContent = (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss;
+        }
+      }
+      var mcEl = document.getElementById('meld-countdown');
+      if (mcEl) mcEl.textContent = mLeft === null ? 'No timer' : (mLeft + 's');
+      if (secs && Date.now() >= mDue) {
+        var amActive = S.order.indexOf(me.uid) >= 0 && S.status[me.uid] === 'active';
+        var submitted = S.meldSubmitted && S.meldSubmitted[me.uid];
+        var mKey = S.round + ':meld:' + me.uid;
+        if (amActive && me.uid !== S.winner && !submitted && (autoKey !== mKey || Date.now() - autoAt > 4000)) {
+          autoKey = mKey; autoAt = Date.now();
+          act({ type: 'submitMeld', groups: layout });
+          return;
+        }
+        var fWait = isHost() ? 600 : 2500 + 1500 * seatIdx(me.uid);
+        var fKey = S.round + ':finishMeld';
+        if (Date.now() - mDue >= fWait && (autoKey !== fKey || Date.now() - autoAt > 6000)) {
+          autoKey = fKey; autoAt = Date.now();
+          actAs(S.winner || me.uid, { type: 'finishMeld' });
+        }
+      }
+      return;
+    }
+    var due = Math.max(S.turnAt, dealUntil) + secs * 1000;
     var left = secs ? Math.max(0, Math.ceil((due - Date.now()) / 1000)) : null;
     if (tEl) {
       var startT = S.startedAt || S.turnAt || Date.now();
@@ -1122,7 +1154,24 @@
     }
   }
   function driveBots() {
-    if (!S || S.phase !== 'play') return;
+    if (!S) return;
+    if (S.phase === 'meld') {
+      var pendingBot = S.order.find(function (u) {
+        var bp = players[u];
+        return bp && bp.bot && u !== S.winner && S.status[u] === 'active' && !(S.meldSubmitted && S.meldSubmitted[u]);
+      });
+      if (!pendingBot) return;
+      var mKey = S.round + ':meldBot:' + pendingBot;
+      if (botKey === mKey) return;
+      botKey = mKey; clearTimeout(botTimer);
+      botTimer = setTimeout(function () {
+        if (!S || S.phase !== 'meld') return;
+        if (S.meldSubmitted && S.meldSubmitted[pendingBot]) return;
+        actAs(pendingBot, { type: 'submitMeld', groups: null });
+      }, isHost() ? 1400 : 6500 + seatIdx(me.uid) * 1500);
+      return;
+    }
+    if (S.phase !== 'play') return;
     var p = players[S.turn];
     if (!p || !p.bot || S.status[S.turn] !== 'active') return;
     var key = S.round + ':' + S.turnN + ':' + S.stage + ':' + S.turn;
@@ -1744,6 +1793,10 @@
     var bannerStatusText = '';
     if (S.phase === 'ended') {
       bannerStatusText = 'Deal Completed';
+    } else if (S.phase === 'meld') {
+      if (S.winner === me.uid) bannerStatusText = 'You won! Waiting for others to set cards…';
+      else if (S.meldSubmitted && S.meldSubmitted[me.uid]) bannerStatusText = pname(S.winner) + ' won! Cards submitted';
+      else bannerStatusText = pname(S.winner) + ' won! Set your cards to reduce points';
     } else if (S.turnN === 0 && !S.last) {
       bannerStatusText = 'Dealing Wild Joker';
     } else if (mineTurn) {
@@ -1815,26 +1868,45 @@
         '<span class="pts-val">' + myDeadPts + '</span>' +
       '</div>';
 
-    var bottomBarHTML =
-      '<footer class="table-bottom-bar">' +
-        '<div class="bar-left-controls">' +
-          '<button class="game-btn btn-table-drop' + (confirmDrop ? ' confirm' : '') + '" data-a="drop" ' + (mineTurn && S.stage === 'draw' ? '' : 'disabled') + '>' +
-            '<span class="btn-drop-title">' + (confirmDrop ? 'Confirm' : 'Drop') + '</span>' +
-            '<span class="btn-drop-pts">' + dropValStr + '</span>' +
-          '</button>' +
-          '<button class="game-btn btn-table-show' + (declCard != null ? ' suggest' : '') + '" data-a="declare" ' + (mineTurn && S.stage === 'discard' ? '' : 'disabled') + '>' +
-            'Show' +
-          '</button>' +
-        '</div>' +
-        '<div class="bar-center-wrap">' +
-          pointsBadgeHTML +
-          myAvatarHTML +
-        '</div>' +
-        '<div class="bar-right-controls">' +
-          '<button class="game-btn btn-table-group" data-a="group" ' + (canGroupSelection() ? '' : 'disabled') + '>Group</button>' +
-          '<button class="game-btn btn-table-discard" data-a="discard" ' + (mineTurn && S.stage === 'discard' && pickSel != null ? '' : 'disabled') + '>Discard</button>' +
-        '</div>' +
-      '</footer>';
+    var isMeldPhase = S.phase === 'meld';
+    var myMeldSubmitted = isMeldPhase && !!(S.meldSubmitted && S.meldSubmitted[me.uid]);
+    var canArrangeMeld = isMeldPhase && inGame && active && me.uid !== S.winner && !myMeldSubmitted;
+
+    var bottomBarHTML = isMeldPhase
+      ? '<footer class="table-bottom-bar">' +
+          '<div class="bar-left-controls">' +
+            '<span class="meld-phase-badge">' + (me.uid === S.winner ? '🏆 Winner' : (myMeldSubmitted ? '✓ Submitted' : 'Set Cards')) + '</span>' +
+          '</div>' +
+          '<div class="bar-center-wrap">' +
+            pointsBadgeHTML +
+            myAvatarHTML +
+          '</div>' +
+          '<div class="bar-right-controls">' +
+            '<button class="game-btn btn-table-group" data-a="group" ' + (canArrangeMeld && canGroupSelection() ? '' : 'disabled') + '>Group</button>' +
+            (canArrangeMeld
+              ? '<button class="game-btn btn-table-submit-meld" data-a="submitmeld">Submit Cards</button>'
+              : '<span class="meld-wait-note">Waiting…</span>') +
+          '</div>' +
+        '</footer>'
+      : '<footer class="table-bottom-bar">' +
+          '<div class="bar-left-controls">' +
+            '<button class="game-btn btn-table-drop' + (confirmDrop ? ' confirm' : '') + '" data-a="drop" ' + (mineTurn && S.stage === 'draw' ? '' : 'disabled') + '>' +
+              '<span class="btn-drop-title">' + (confirmDrop ? 'Confirm' : 'Drop') + '</span>' +
+              '<span class="btn-drop-pts">' + dropValStr + '</span>' +
+            '</button>' +
+            '<button class="game-btn btn-table-show' + (declCard != null ? ' suggest' : '') + '" data-a="declare" ' + (mineTurn && S.stage === 'discard' ? '' : 'disabled') + '>' +
+              'Show' +
+            '</button>' +
+          '</div>' +
+          '<div class="bar-center-wrap">' +
+            pointsBadgeHTML +
+            myAvatarHTML +
+          '</div>' +
+          '<div class="bar-right-controls">' +
+            '<button class="game-btn btn-table-group" data-a="group" ' + (canGroupSelection() ? '' : 'disabled') + '>Group</button>' +
+            '<button class="game-btn btn-table-discard" data-a="discard" ' + (mineTurn && S.stage === 'discard' && pickSel != null ? '' : 'disabled') + '>Discard</button>' +
+          '</div>' +
+        '</footer>';
 
     var quickRailHTML =
       '<div class="table-quick-rail">' +
@@ -1923,6 +1995,17 @@
       '<button class="btn danger" data-a="leave">Leave Table</button>' +
       '</div></div></div>' : '';
 
+    var winBannerHTML = isMeldPhase
+      ? '<div class="win-celebration-banner" id="win-banner" aria-live="polite">' +
+          '<span class="win-banner-trophy">' + TROPHY_SVG + '</span>' +
+          '<div class="win-banner-copy">' +
+            '<div class="win-banner-title">' + esc(S.winner === me.uid ? 'You Won the Deal!' : pname(S.winner) + ' Won the Deal!') + '</div>' +
+            '<div class="win-banner-sub">' + (me.uid === S.winner ? 'Waiting for other players to arrange their cards' : 'Arrange your cards & tap Submit Cards to reduce points') + '</div>' +
+          '</div>' +
+          '<span class="win-banner-timer" id="meld-countdown">' + (room && room.turnSecs === 0 ? 'No timer' : ((room && room.turnSecs != null ? room.turnSecs : 45) + 's')) + '</span>' +
+        '</div>'
+      : '';
+
     var html =
       '<div class="shell table-screen-shell">' +
         topLeftHTML +
@@ -1935,6 +2018,7 @@
             pilesHTML +
           '</div>' +
         '</div>' +
+        winBannerHTML +
         '<div class="seats-layer">' +
           seatsHTML +
         '</div>' +
@@ -1964,7 +2048,7 @@
 
     var tk = S.round + ':' + S.turnN + ':' + S.turn;
     if (S.phase === 'play' && mineTurn && S.stage === 'draw' && tk !== lastTurnKey) sfx('turn');
-    if (S.phase === 'ended' && lastTurnKey !== 'end' + S.round) { lastTurnKey = 'end' + S.round; sfx('win'); }
+    if ((S.phase === 'meld' || S.phase === 'ended') && lastTurnKey !== 'end' + S.round) { lastTurnKey = 'end' + S.round; sfx('win'); }
     else if (S.phase === 'play') lastTurnKey = tk;
     checkTurnAlert(mineTurn);
     postRender();
@@ -2624,10 +2708,13 @@
       lastDealKey = dk; endKey = ''; animateDeal(); dealerSay('Shuffled and dealt. The wild joker is ' + wildLabel() + '.');
     } else if (fresh) { lastDealKey = dk; endKey = S.phase === 'ended' ? dk : ''; }
     else if (changed) { remoteFlights(); dealerReact(); }
-    if (S.phase === 'ended' && endKey !== dk && !fresh) {
-      endKey = dk; var R = S.result, w = R.gameOver ? R.champion : R.winner;
+    if ((S.phase === 'meld' || S.phase === 'ended') && endKey !== dk && !fresh) {
+      endKey = dk; var R = S.result;
+      var w = S.phase === 'meld' ? S.winner : (R.gameOver ? R.champion : R.winner);
       confetti(w === me.uid); dealerPlay('clap', 2200);
-      dealerSay(pname(w) + (R.gameOver ? ' wins the game. Well played!' : ' takes the deal. Lovely hand!'));
+      dealerSay(S.phase === 'meld'
+        ? (pname(w) + ' won the deal! Set your cards.')
+        : (pname(w) + (R.gameOver ? ' wins the game. Well played!' : ' takes the deal. Lovely hand!')));
     }
     lastAnimV = S.v;
   }
@@ -3173,7 +3260,8 @@
     // Priority 3: Check for hand card selection strictly inside #hand
     var handCard = rawTarget.closest('#hand [data-card]');
     if (handCard) {
-      if (!S || S.phase !== 'play') return;
+      if (!S || (S.phase !== 'play' && S.phase !== 'meld')) return;
+      if (S.phase === 'meld' && (me.uid === S.winner || (S.meldSubmitted && S.meldSubmitted[me.uid]))) return;
       var id = +handCard.dataset.card;
       try { if (navigator.vibrate) navigator.vibrate(6); } catch (e) { /* no haptics */ }
       if (sel[id]) delete sel[id]; else sel[id] = 1;
@@ -3323,6 +3411,11 @@
         renderRoom();
         break;
       case 'group': groupSelected(); break;
+      case 'submitmeld':
+        if (S && S.phase === 'meld') {
+          act({ type: 'submitMeld', groups: layout });
+        }
+        break;
       case 'sort': sortBySuit(); break;
       case 'auto':
         autoArrange();
